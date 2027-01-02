@@ -566,6 +566,8 @@
     "elsewhere": "다른 워크트리에서 쓰는 중",
     "merged": "합친 브랜치",
     "mergedHint": "커밋이 모두 {branch}에 있어요.",
+    "landed": "커밋 하나로 합친 브랜치",
+    "landedHint": "Squash로 합치면 {branch}에 커밋 하나로 들어가요. 원래 커밋은 {branch}에 없어서 지울 것에 넣지 않아요.",
     "commits": "커밋 {count, number}개"
   },
   "place": {
@@ -577,12 +579,17 @@
     "alone": "브랜치가 아니라 커밋 하나에 있어요",
     "aloneNote": "여기서 만든 커밋을 남기려면 브랜치가 필요해요.",
     "heldElsewhere": "워크트리 {folder}에서 쓰는 중이라 Switch할 수 없어요",
-    "inside": "{branch}에 모두 있어요"
+    "inside": "{branch}에 모두 있어요",
+    "landed": "{branch}에 합쳐졌어요",
+    "landedAs": "<commit></commit> 커밋으로 {branch}에 합쳐졌어요"
   },
   "act": {
     "rowMenu": "할 수 있는 것",
     "menuFrom": "여기서 시작",
     "menuElsewhere": "다른 워크트리에 열림",
+    "menuRename": "이름 바꾸기…",
+    "renameOpenElsewhere": "{branch}: 워크트리 {folder}에 열려 있어서 여기서 이름을 바꿀 수 없어요.",
+    "renameNotUndone": "같은 이름이 이미 쓰이고 있어서 되돌리지 못했어요: {branch}",
     "menuCopyHash": "해시 복사",
     "branchAndStash": "브랜치와 Stash",
     "newBranch": "New branch",
@@ -838,7 +845,8 @@
   "finder": {
     "find": "브랜치 찾기",
     "elsewhere": "다른 폴더에서 쓰는 브랜치",
-    "new": "New branch…"
+    "new": "New branch…",
+    "rename": "{branch} 이름 바꾸기…"
   },
   "tree": {
     "current": "지금 브랜치",
@@ -1352,5 +1360,14 @@
       "name-taken": "같은 이름이 이미 쓰이고 있어서 되살리지 않았어요: {names}",
       "commit-gone": "커밋이 Git에 남아 있지 않아서 되살리지 못했어요: {names}"
     }
+  },
+  "rename": {
+    "title": "<branch></branch> 이름 바꾸기",
+    "name": "새 이름",
+    "remoteStays": "원격 브랜치는 그대로 남고, 다음 Push는 새 이름으로 올라가요.",
+    "go": "이름 바꾸기",
+    "done": "이름을 바꿨어요: {from} → {to}",
+    "undo": "되돌리기",
+    "undone": "원래 이름으로 되돌렸어요: {to}"
   }
 }

@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardE
 import { Search } from "lucide-react";
 import { useFormatter, useTranslations } from "use-intl";
 
-import type { ListedRefs, LocalBranch, PastDefault } from "@/shared/contract/git-history";
+import type { ListedRefs, LocalBranch } from "@/shared/contract/git-history";
 import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
@@ -44,7 +44,7 @@ const isFolding = (row: SideRow) => row.kind === "section" || row.kind === "fold
 /** What the branches' order is made of. */
 interface Known {
   refs: ListedRefs | null;
-  past: PastDefault | null | undefined;
+  past: BranchesPast | null | undefined;
   agents: ReadonlyMap<string, AgentState>;
 }
 const standsOn = ({ refs }: Known) => (refs?.head.kind === "branch" ? refs.head.name : refs?.head.hash);
@@ -121,6 +121,13 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
 
   /** How often a person folded or unfolded something. */
   const [folded, setPressed] = useState(0);
+  /** Branches told to have landed go to their group in one glide, as after a press. */
+  const landed = need?.landed.length ?? 0;
+  const [drawnLanded, setDrawnLanded] = useState(landed);
+  if (drawnLanded !== landed) {
+    setDrawnLanded(landed);
+    setPressed(folded + 1);
+  }
   const footRef = useRef<HTMLDivElement | null>(null);
   const keepFootPlaces = useFootMotion(footRef);
 

@@ -566,6 +566,8 @@
     "elsewhere": "In use in other worktrees",
     "merged": "Merged",
     "mergedHint": "{branch} has every commit of these.",
+    "landed": "Merged as one commit",
+    "landedHint": "A squash merge puts the work in {branch} as one commit. The original commits are not in {branch}, so these are not offered for deletion.",
     "commits": "{count, plural, one {# commit} other {# commits}}"
   },
   "place": {
@@ -577,12 +579,17 @@
     "alone": "On one commit, not on a branch",
     "aloneNote": "Commits made here need a branch to be kept.",
     "heldElsewhere": "Can't switch: open in the worktree {folder}",
-    "inside": "All in {branch}"
+    "inside": "All in {branch}",
+    "landed": "Merged into {branch}",
+    "landedAs": "Merged into {branch} as <commit></commit>"
   },
   "act": {
     "rowMenu": "What you can do with it",
     "menuFrom": "from here",
     "menuElsewhere": "open in another worktree",
+    "menuRename": "Rename…",
+    "renameOpenElsewhere": "{branch} is open in the worktree {folder}, so you can't rename it here.",
+    "renameNotUndone": "Not undone, because this name is in use now: {branch}",
     "menuCopyHash": "Copy hash",
     "branchAndStash": "Branch and stash",
     "newBranch": "New branch",
@@ -838,7 +845,8 @@
   "finder": {
     "find": "Find a branch",
     "elsewhere": "Branches used in other folders",
-    "new": "New branch…"
+    "new": "New branch…",
+    "rename": "Rename {branch}…"
   },
   "tree": {
     "current": "Current branch",
@@ -1352,5 +1360,14 @@
       "name-taken": "Not brought back, because their names are in use now: {names}",
       "commit-gone": "Not brought back, because Git no longer has their commits: {names}"
     }
+  },
+  "rename": {
+    "title": "Rename <branch></branch>",
+    "name": "New name",
+    "remoteStays": "The remote branch stays. The next push goes up under the new name.",
+    "go": "Rename",
+    "done": "Renamed: {from} → {to}",
+    "undo": "Undo",
+    "undone": "Back to the old name: {to}"
   }
 }

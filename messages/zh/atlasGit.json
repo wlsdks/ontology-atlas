@@ -566,6 +566,8 @@
     "elsewhere": "正在其他工作树中使用",
     "merged": "已合并",
     "mergedHint": "这些分支的提交都在 {branch} 中。",
+    "landed": "已作为一个提交合并",
+    "landedHint": "通过 Squash 合并时，更改会作为一个提交进入 {branch}。原来的提交不在 {branch} 中，因此不列入可删除的分支。",
     "commits": "{count, number} 个提交"
   },
   "place": {
@@ -577,6 +579,8 @@
     "aloneNote": "要保留在这里创建的提交，需要一个分支。",
     "heldElsewhere": "已在工作树 {folder} 中打开，无法切换",
     "inside": "提交都在 {branch} 中",
+    "landed": "已合并到 {branch}",
+    "landedAs": "已作为 <commit></commit> 合并到 {branch}",
     "filesChange": "那里的文件正在变化"
   },
   "act": {
@@ -776,6 +780,9 @@
     "rowMenu": "可以做什么",
     "menuFrom": "从这里开始",
     "menuElsewhere": "已在其他工作树中打开",
+    "menuRename": "重命名…",
+    "renameOpenElsewhere": "{branch} 已在工作树 {folder} 中打开，无法在这里重命名。",
+    "renameNotUndone": "该名称已被使用，无法撤销：{branch}",
     "menuCopyHash": "复制哈希"
   },
   "refused": {
@@ -838,7 +845,8 @@
   "finder": {
     "find": "查找分支",
     "elsewhere": "其他文件夹使用的分支",
-    "new": "新建分支…"
+    "new": "新建分支…",
+    "rename": "重命名 {branch}…"
   },
   "tree": {
     "current": "当前分支",
@@ -1352,5 +1360,14 @@
       "name-taken": "名称已被使用，未恢复：{names}",
       "commit-gone": "Git 中已没有其提交，无法恢复：{names}"
     }
+  },
+  "rename": {
+    "title": "重命名 <branch></branch>",
+    "name": "新名称",
+    "remoteStays": "远程分支会保留，下次推送会使用新名称。",
+    "go": "重命名",
+    "done": "已重命名：{from} → {to}",
+    "undo": "撤销",
+    "undone": "已恢复原来的名称：{to}"
   }
 }

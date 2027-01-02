@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
 import type { ListedRefs, RefFork } from "@/shared/contract/git-history";
-import { Button } from "@/shared/ui";
+import { Button, controlClass } from "@/shared/ui";
 
 import type { AgentState } from "../../lib/agents-on-branches";
 import type { GitPlace } from "../../lib/git-place";
@@ -18,8 +18,10 @@ import { AnswerPress } from "./AnswerPress";
 import type { useMergeSaid } from "./merge/use-merge-said";
 import { useReturnedWords } from "./returned-words";
 
+const LANDED_COMMIT = controlClass({ shape: "link", size: "lg", tone: "strong", underline: "rest", className: "font-mono text-label" });
+
 /** The head over the commits of a branch, a tag or a worktree: what it is, and Switch or what stands against it. */
-export function CommitsHead({ place, looked, refs, fork, ink, agent, files, acts, merged, onMerge, onNewBranch, onOpenWork }: {
+export function CommitsHead({ place, looked, refs, fork, ink, agent, files, acts, merged, landedAs, onOpenCommit, onMerge, onNewBranch, onOpenWork }: {
   place: Extract<GitPlace, { kind: "branch" | "remote" | "tag" | "worktree" }>;
   looked: Extract<LookedAt, { kind: "commits" }> | null;
   refs: ListedRefs | null;
@@ -38,6 +40,9 @@ export function CommitsHead({ place, looked, refs, fork, ink, agent, files, acts
   onMerge: (source: MergeSource) => void;
   /** Asks for the name of a branch from this commit. */
   onNewBranch: (start: { name: string; commit: string }) => void;
+  /** The commit of the default branch that has its changes; `null` where none is known. */
+  landedAs: string | null;
+  onOpenCommit: (hash: string) => void;
   onOpenWork: (worktreeId: string) => void;
 }) {
   const t = useTranslations("atlasGit.act");
@@ -45,8 +50,14 @@ export function CommitsHead({ place, looked, refs, fork, ink, agent, files, acts
   const { factsOf, agentOf } = useCommitsFacts();
   const returnedWords = useReturnedWords();
   const name = looked?.worktree?.folderName ?? looked?.name ?? ("name" in place ? place.name : "");
+  /** In place of how many commits the default branch lacks, which reads as work still to merge. */
+  const landedFacts = () =>
+    landedAs === null || !fork ? null : says.rich("landedAs", {
+      branch: fork.against,
+      commit: () => <button type="button" data-testid="git-landed-commit" onClick={() => onOpenCommit(landedAs)} className={LANDED_COMMIT}>{landedAs.slice(0, 7)}</button>,
+    });
   const head = (more: { kept?: 1 | 2; facts?: ReactNode; answer?: object; agent?: ReturnType<typeof agentOf>; note?: ReactNode; press?: ReactNode }) => (
-    <PlaceHead kind={place.kind} name={name} ink={ink && BRANCH_INK[ink]} facts={factsOf(looked, fork) ?? (fork === undefined ? "" : null)} {...more} />
+    <PlaceHead kind={place.kind} name={name} ink={ink && BRANCH_INK[ink]} facts={landedFacts() ?? factsOf(looked, fork) ?? (fork === undefined ? "" : null)} {...more} />
   );
   if (looked === null || refs === null) return head({});
 
@@ -81,7 +92,8 @@ export function CommitsHead({ place, looked, refs, fork, ink, agent, files, acts
   }
 
   const source = place.kind === "tag" ? null : mergeSourceOf(refs, place.kind === "remote" ? place.name : (looked.branch?.name ?? ""));
-  const mergePress = source === null ? null : (
+  // To merge what has landed would bring the same changes again.
+  const mergePress = source === null || landedAs !== null ? null : (
     <Button size="sm" variant="outline" data-testid="git-merge" aria-label={t("merged.pressName", { branch: source.name })} busy={acts.running === "merge"} onClick={() => onMerge(source)}>{t("mergeAsk.go")}</Button>
   );
   const pressesWith = (press: ReactNode) => (mergePress === null ? press : <span className="flex gap-2">{press}{mergePress}</span>);

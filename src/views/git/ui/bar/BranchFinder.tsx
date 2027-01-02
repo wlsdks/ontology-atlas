@@ -23,7 +23,7 @@ const LineOf = ({ ink }: { ink: LaneInk | undefined }) => (ink === undefined ? <
  * The branches under a press: a field, the checked-out one, the others, those other worktrees have open, and
  * *New branch* where one can be asked for. Enter picks the marked one.
  */
-export function BranchFinder({ id, refs, inks, chosen, onPick, onNew, isInPanel = false }: {
+export function BranchFinder({ id, refs, inks, chosen, onPick, onNew, onRename, isInPanel = false }: {
   id: string;
   refs: ListedRefs;
   /** Of each branch that has a line in History, by its name. */
@@ -33,6 +33,8 @@ export function BranchFinder({ id, refs, inks, chosen, onPick, onNew, isInPanel 
   onPick: (branch: LocalBranch) => void;
   /** With what was typed where no branch has that name. */
   onNew?: (name: string) => void;
+  /** Changes the name of the checked-out branch, which has no row in the sidebar to do it from. */
+  onRename?: (branch: string) => void;
   /** It opens low in a panel, where less of the page is left under it. */
   isInPanel?: boolean;
 }) {
@@ -55,6 +57,7 @@ export function BranchFinder({ id, refs, inks, chosen, onPick, onNew, isInPanel 
     const [first, second] = parts.map((part) => part.slice(0, ROWS_OF_A_KIND)) as [LocalBranch[], LocalBranch[]];
     return { current: found.find((branch) => branch.isCurrent) ?? null, free: first, held: second, left: others.length - first.length - second.length };
   }, [refs, words]);
+  const here = refs.branches.find((branch) => branch.isCurrent);
   const own = current === null ? [] : [current];
   const options = [...own, ...free, ...held];
   const ticked = chosen ?? current?.name;
@@ -130,6 +133,10 @@ export function BranchFinder({ id, refs, inks, chosen, onPick, onNew, isInPanel 
       {onNew === undefined ? null : <button type="button" data-testid="git-finder-new" onClick={() => onNew(isNew ? typed.trim() : "")} className={cn(menuRow("app"), "mt-1.5 h-8 gap-1.5 px-1")}>
         <span aria-hidden className={TICK_SEAT} />
         {isNew ? <span className="flex min-w-0 gap-1.5">{t("act.newBranch")}<span className="min-w-0 truncate font-mono">{typed.trim()}</span></span> : t("finder.new")}
+      </button>}
+      {onRename === undefined || here === undefined ? null : <button type="button" data-testid="git-finder-rename" onClick={() => onRename(here.name)} className={cn(menuRow("app"), "h-8 gap-1.5 px-1")}>
+        <span aria-hidden className={TICK_SEAT} />
+        <span className="min-w-0 truncate" title={here.name}>{t("finder.rename", { branch: here.name })}</span>
       </button>}
     </div>
   );

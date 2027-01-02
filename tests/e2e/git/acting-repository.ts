@@ -1,13 +1,13 @@
 import type { Page } from "@playwright/test";
 
 import type { Acts } from "../../../src/shared/lib/atlas-client/call";
-import type { BranchesDeleted, BranchesRestored, BranchMerged, BranchRefusal, BranchSwitched, FoundAside, Here, MergeFrom, MergeLooked, MergeToUndo, MergeUndone, StashReturned } from "../../../src/shared/contract/branch-acts";
+import type { BranchesDeleted, BranchesRestored, BranchMerged, BranchRefusal, BranchRenamed, BranchSwitched, FoundAside, Here, MergeFrom, MergeLooked, MergeToUndo, MergeUndone, StashReturned } from "../../../src/shared/contract/branch-acts";
 import type { ListedRefs, LocalBranch, Stash } from "../../../src/shared/contract/git-history";
 import { fakeOperations } from "../fake-operations";
 import { installGitBridge, type GitAnswers } from "./git-bridge";
 import { answerRepository, changesWith, commitLike, nowAnswers, recordedChanges, type RepositoryAnswers } from "./repository-answers";
 
-type BranchAct = "branch_switch" | "branch_create" | "stash_make" | "stash_return" | "stash_drop" | "stash_restore" | "branch_merge" | "merge_undo" | "branches_delete" | "branches_restore";
+type BranchAct = "branch_switch" | "branch_create" | "stash_make" | "stash_return" | "stash_drop" | "stash_restore" | "branch_merge" | "merge_undo" | "branches_delete" | "branches_restore" | "branch_rename";
 type Rows = Parameters<typeof changesWith>[0];
 
 /** The act a person pressed, with what the page asked Rust for. */
@@ -183,6 +183,16 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
       const back = branches.map(({ name }) => name).filter((name) => !left.some((one) => one.name === name));
       refs.branches.push(...back.map((name) => deleted.get(name)!));
       return { kind: "restored", restored: back, left };
+    }),
+    branch_rename: fake("branch_rename", async ({ branch, name, follow }): Promise<BranchRenamed> => {
+      const renamed = refs.branches.find((each) => each.name === branch)!;
+      const before = renamed.upstream?.kind === "held" ? renamed.upstream.name : null;
+      const unfollowed = before?.endsWith(`/${branch}`) ? before.slice(0, -branch.length - 1) : null;
+      if (unfollowed !== null) renamed.upstream = null;
+      if (follow) renamed.upstream = { kind: "held", name: `${follow}/${name}`, hash: renamed.hash, apart: { ahead: 0, behind: 0 } };
+      renamed.name = name;
+      if (renamed.isCurrent) refs.head = { kind: "branch", name, hash: renamed.hash };
+      return { kind: "renamed", branch: name, before: branch, unfollowed };
     }),
     stash_make: fake("stash_make", async ({ message }) => {
       const stash = keep(message ?? null);

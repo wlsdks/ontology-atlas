@@ -3,7 +3,7 @@ import { useTranslations } from "use-intl";
 
 import type { Stash } from "@/shared/contract/git-history";
 import type { AgentHere } from "@/shared/lib/git/use-agents-here";
-import { createBranch, deleteBranches, dropStash, makeStash, mergeBranch, prepareCreate, prepareSwitch, restoreBranches, restoreStash, returnStash, switchBranch, undoMerge, type AtConflict, type BranchAnswer, type BranchRefusal, type BranchSwitched, type BranchTip, type ChangesGo, type Here, type MergeLooked, type Prepared } from "@/shared/lib/git/repository/branch-acts";
+import { createBranch, deleteBranches, dropStash, makeStash, mergeBranch, prepareCreate, prepareSwitch, renameBranch, restoreBranches, restoreStash, returnStash, switchBranch, undoMerge, type AtConflict, type BranchAnswer, type BranchRefusal, type BranchSwitched, type BranchTip, type ChangesGo, type Here, type MergeLooked, type Prepared } from "@/shared/lib/git/repository/branch-acts";
 import { gitRepositoryCommit } from "@/shared/lib/git/repository/history";
 import { gitRepositoryChanges } from "@/shared/lib/git/repository/changes";
 import { gitErrorMessage, type GitStatusResult } from "@/shared/lib/git/tauri-git";
@@ -11,7 +11,8 @@ import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 
 import { CHANGES, type GitPlace } from "../lib/git-place";
-import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchesNotice, type BranchSaid, type DeleteAsked, type DroppedStash, type LeftCommit, type MergeNotice, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
+import { folderNameOf } from "../lib/looked-at";
+import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchesNotice, type BranchSaid, type DeleteAsked, type DroppedStash, type LeftCommit, type MergeNotice, type RenamedNotice, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
 import { asOwnAct } from "./own-acts";
 import { tellFilesMoved } from "./read-files";
 import { useFoundNotice } from "./found-aside";
@@ -67,6 +68,12 @@ export interface BranchActs {
   branchesNotice: BranchesNotice | null;
   deletedBranches: readonly BranchTip[];
   closeBranchesNotice: () => void;
+  /** Gives a branch another name, also the checked-out one. Answers why that name cannot be taken. */
+  rename: (branch: string, name: string) => Promise<string | null>;
+  renamed: RenamedNotice | null;
+  /** Gives the branch of the notice its earlier name. */
+  renameBack: () => Promise<void>;
+  closeRenamed: () => void;
   /** Closes what a press or the page found of a stash that was cut off. */
   closeFound: () => void;
   /** Git did something else, so what the last act came to no longer stands. */
@@ -93,7 +100,7 @@ interface SwitchTry {
  * Branch, Switch, Stash, Pop and Delete, one at a time in a folder and each only from its own press. An act opens
  * what it made, whose head says what happened; a refusal goes to `onRefused` and leaves everything where it was.
  */
-export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnScreen, onOpen, onRefused, onBegin, failureLookup }: {
+export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnScreen, onOpen, onRenamed, onRefused, onBegin, failureLookup }: {
   vaultPath: string | null;
   status: GitStatusResult | null;
   /** The sessions in the open folder's own worktree, and no others. */
@@ -104,6 +111,8 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   refresh: () => Promise<unknown>;
   isOnScreen: () => boolean;
   onOpen: (place: GitPlace) => void;
+  /** The open page may be that branch's. */
+  onRenamed: (from: string, to: string) => void;
   /** Says why, once the repository is read again. */
   onRefused: (words: string) => void;
   /** Takes away what an earlier act said. */
@@ -116,7 +125,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const { tellFound, wasPressed, closeFound } = useFoundNotice(status?.repoRoot ?? null);
   const folder = vaultPath ?? "";
   const knownFiles = useKnownChangedFileCount(vaultPath);
-  const [{ running, asked, said, dropped, left, toSee, landing, mergeNotice, toDelete, branchesNotice, deletedBranches }, change] = branchActs.use(folder);
+  const [{ running, asked, said, dropped, left, toSee, landing, mergeNotice, toDelete, branchesNotice, deletedBranches, renamed }, change] = branchActs.use(folder);
   const waits = actWaitOf(here, status, isBusy);
   /** Whether the page the act was pressed on still stands. One that has gone leads nobody anywhere: the person went to another screen, or to another project. */
   const isStanding = useRef(false);
@@ -213,6 +222,28 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     goal.kind === "switch"
       ? prepareSwitch(folder, { to: goal.to, changes: way, seen: from })
       : prepareCreate(folder, { name: goal.name, start: { kind: "at", commit: goal.commit, changes: way }, seen: from });
+
+  /** An agent on the checked-out branch goes on with a name that has gone, so that one alone waits for it. */
+  const giveName = async (branch: string, name: string, follow: string | null, isBack: boolean) => {
+    let taken: string | null = null;
+    await run("rename", async () => {
+      const answer = await renameBranch(folder, branch, name, follow);
+      if (answer.kind === "refused" && !isBack && (answer.why.kind === "name-taken" || answer.why.kind === "name-not-allowed")) return void (taken = wordsOf(answer.why, name));
+      const own = answer.kind !== "refused" ? null
+        : answer.why.kind === "open-elsewhere" ? t("renameOpenElsewhere", { branch: answer.why.branch, folder: folderNameOf(answer.why.folder) })
+        : answer.why.kind === "name-taken" ? t("renameNotUndone", { branch: answer.why.branch })
+        : null;
+      if (own !== null) {
+        await refresh();
+        return onRefused(own);
+      }
+      if (answer.kind !== "renamed") return refuse(answer);
+      change({ said: null, renamed: { id: (renamed?.id ?? 0) + 1, from: answer.before, to: answer.branch, unfollowed: answer.unfollowed, isBack } });
+      if (isStanding.current && isOnScreen()) onRenamed(answer.before, answer.branch);
+      await refresh();
+    }, { mustWait: branch === seen.branch });
+    return taken;
+  };
 
   /** Of one whose files the page has not read yet; 0 when they cannot be. */
   const filesOf = async (stash: Stash, files: number | null) => files ?? (await commitOf(stash.hash))?.paths.length ?? 0;
@@ -405,6 +436,12 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
     branchesNotice,
     deletedBranches,
     closeBranchesNotice: useCallback(() => change({ branchesNotice: null, deletedBranches: [] }), [change]),
+    rename: (branch, name) => giveName(branch, name, null, false),
+    renamed,
+    renameBack: async () => {
+      if (renamed !== null) await giveName(renamed.to, renamed.from, renamed.unfollowed, true);
+    },
+    closeRenamed: useCallback(() => change({ renamed: null }), [change]),
     closeFound,
     forget: useCallback(() => change({ said: null }), [change]),
   };

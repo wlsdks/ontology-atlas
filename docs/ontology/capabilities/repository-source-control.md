@@ -29,6 +29,8 @@ A commit takes each file as it was shown or none: a file that changed since then
 - Making a branch and switching to one, with the uncommitted files brought along or put in a stash first, or making one in a new worktree; making, bringing back, deleting and restoring a stash (`src/widgets/git-repository/model/use-branch-acts.ts`).
 - Merging a branch into the checked-out one after a look at what it brings, and taking that merge back while nothing came after it (`src/widgets/git-repository/model/use-merge.ts`).
 - Deleting the local branches whose every commit the default branch has, with a way to put them back (`src-tauri/crates/branch-acts/src/deleting.rs`).
+- Giving a local branch another name, with a way back; it stops following the remote's branch of its old name (`src-tauri/crates/branch-acts/src/renaming.rs`).
+- Telling a branch that the default branch has as another commit, as a squash leaves it, from one not merged yet (`src-tauri/crates/git-history/src/repository_refs/landed.rs`).
 - Finishing or aborting a merge that stopped on a conflict; it is not finished while a file still holds conflict marks (`src-tauri/crates/stopped-merge/src/merge_stop/finish.rs:L25-L34`).
 
 ## Taking back what agents changed
@@ -38,7 +40,7 @@ What each request to an agent of a started task changed is kept for a while, lis
 - Reading the changes by concept: `capabilities/vault-git-history`.
 - Commits by an agent, which uses its own Git command.
 - A private repository's runs, starting a run or approving a deployment: Atlas holds no GitHub sign-in.
-- Rebasing, renaming a branch, and deleting one that is not merged or a remote's.
+- Rebasing, renaming a remote's branch, and deleting a branch that is a remote's or whose own commits the default branch lacks.
 
 ## Uncertainty
 - Read from `src/views/git/`, `src/widgets/git-repository/` and the `src-tauri/crates/git-review/src/` modules for changes, commit, discard, push and pull. Of a stopped merge only the check before finishing was read here.

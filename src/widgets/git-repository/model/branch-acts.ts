@@ -121,6 +121,17 @@ export type BranchesNotice = { id: number } & (
   | { kind: "restored"; restored: readonly string[]; left: readonly NotBack[] }
 );
 
+/** A branch that got another name. It is told until the person closes it, or the next act of Git. */
+export interface RenamedNotice {
+  id: number;
+  from: string;
+  to: string;
+  /** The remote whose branch of the old name it let go of. */
+  unfollowed: string | null;
+  /** The press took an earlier one back. */
+  isBack: boolean;
+}
+
 export const placeOfSaid = (said: BranchSaid): GitPlace =>
   said.kind === "stashed" ? { kind: "stash", hash: said.stash }
   : said.kind === "popped" || said.kind === "merge-stopped" ? CHANGES
@@ -133,7 +144,7 @@ export interface DroppedStash {
   files: number;
 }
 
-export type BranchAct = "switch" | "create" | "stash" | "pop" | "drop" | "putBack" | "merge" | "undoMerge" | "deleteBranches" | "restoreBranches";
+export type BranchAct = "switch" | "create" | "stash" | "pop" | "drop" | "putBack" | "merge" | "undoMerge" | "deleteBranches" | "restoreBranches" | "rename";
 
 interface BranchActsState {
   /** It ends in Rust whatever screen the person is on by then. */
@@ -153,10 +164,11 @@ interface BranchActsState {
   branchesNotice: BranchesNotice | null;
   /** Every deleted branch that Undo can still bring back, the last deleted first, until the notice is closed. */
   deletedBranches: readonly BranchTip[];
+  renamed: RenamedNotice | null;
 }
 
 /** For as long as the app runs, so a deleted stash can be put back until Atlas closes. */
-export const branchActs = folderMemory<BranchActsState>("git-branch-acts", { running: null, asked: null, said: null, dropped: [], left: [], toSee: null, landing: null, mergeNotice: null, toDelete: null, branchesNotice: null, deletedBranches: [] });
+export const branchActs = folderMemory<BranchActsState>("git-branch-acts", { running: null, asked: null, said: null, dropped: [], left: [], toSee: null, landing: null, mergeNotice: null, toDelete: null, branchesNotice: null, deletedBranches: [], renamed: null });
 
 /** Why Switch, Stash and Pop change nothing now. */
 export type ActWait = "agentWorks" | "agentWaits" | "stopped" | "busy";

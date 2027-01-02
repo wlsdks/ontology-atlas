@@ -566,6 +566,8 @@
     "elsewhere": "別のワークツリーで使用中",
     "merged": "マージ済み",
     "mergedHint": "コミットはすべて{branch}にあります。",
+    "landed": "1つのコミットでマージ済み",
+    "landedHint": "Squashでマージすると、{branch}には1つのコミットとして入ります。元のコミットは{branch}にないため、削除の対象には含めません。",
     "commits": "コミット{count, number}件"
   },
   "place": {
@@ -577,6 +579,8 @@
     "aloneNote": "ここで作ったコミットを残すにはブランチが必要です。",
     "heldElsewhere": "ワークツリー{folder}で開いているため、切り替えられません",
     "inside": "コミットはすべて{branch}にあります",
+    "landed": "{branch}にマージ済みです",
+    "landedAs": "<commit></commit>として{branch}にマージ済みです",
     "filesChange": "今そこでファイルが変わっています"
   },
   "act": {
@@ -776,6 +780,9 @@
     "rowMenu": "できること",
     "menuFrom": "ここから開始",
     "menuElsewhere": "別のワークツリーで使用中",
+    "menuRename": "名前を変更…",
+    "renameOpenElsewhere": "{branch}はワークツリー{folder}で開いているため、ここでは名前を変更できません。",
+    "renameNotUndone": "同じ名前がすでに使われているため、元に戻せませんでした：{branch}",
     "menuCopyHash": "ハッシュをコピー"
   },
   "refused": {
@@ -838,7 +845,8 @@
   "finder": {
     "find": "ブランチを検索",
     "elsewhere": "ほかのフォルダで使用中のブランチ",
-    "new": "新しいブランチ…"
+    "new": "新しいブランチ…",
+    "rename": "{branch}の名前を変更…"
   },
   "tree": {
     "current": "現在のブランチ",
@@ -1352,5 +1360,14 @@
       "name-taken": "同じ名前がすでに使われているため元に戻しませんでした：{names}",
       "commit-gone": "コミットがGitに残っていないため元に戻せませんでした：{names}"
     }
+  },
+  "rename": {
+    "title": "<branch></branch>の名前を変更",
+    "name": "新しい名前",
+    "remoteStays": "リモートのブランチは残り、次のプッシュは新しい名前で送られます。",
+    "go": "名前を変更",
+    "done": "名前を変更しました：{from} → {to}",
+    "undo": "元に戻す",
+    "undone": "元の名前に戻しました：{to}"
   }
 }

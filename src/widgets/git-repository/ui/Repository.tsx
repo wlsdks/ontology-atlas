@@ -8,6 +8,7 @@ import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
 import { Button } from "@/shared/ui";
 
 import type { AgentState } from "../lib/agents-on-branches";
+import type { BranchesPast } from "../lib/branches-by-need";
 import { placeId, type GitPlace } from "../lib/git-place";
 import { commitAlone, lookedAt } from "../lib/looked-at";
 import { holderOf } from "../lib/tree/checked-out";
@@ -45,12 +46,13 @@ const NO_NAMES: ReadonlyMap<string, string> = new Map();
  * The list and the page of what the sidebar has open: the uncommitted files, the commits of a branch, tag
  * or worktree, or a stash. The files are read whichever stands, for the bar tells of no other commit than they do.
  */
-export function Repository({ ref, vaultPath, place, refs, agents, documentNames = NO_NAMES, status, document, onDocumentRead, commit, nameCommit, onCommitGone, onOpenInHistory, readBar, onActed, onPull, branchActs, onMerge, onNewBranch, onOpenWork, onSeeChanges, listSeat }: {
+export function Repository({ ref, vaultPath, place, refs, past, agents, documentNames = NO_NAMES, status, document, onDocumentRead, commit, nameCommit, onCommitGone, onOpenInHistory, readBar, onActed, onPull, branchActs, onMerge, onNewBranch, onOpenWork, onSeeChanges, listSeat }: {
   ref?: Ref<RepositoryHandle>;
   vaultPath: string;
   place: Exclude<GitPlace, { kind: "ontology" }>;
   /** What the repository names; `null` until it is read. */
   refs: ListedRefs | null;
+  past: BranchesPast | null | undefined;
   /** The agents seen on each branch, by its name. */
   agents: ReadonlyMap<string, AgentState>;
   documentNames?: ReadonlyMap<string, string>;
@@ -186,6 +188,8 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
         files={shown?.total ?? 0}
         acts={branchActs}
         merged={merged}
+        landedAs={(place.kind === "branch" && past?.landedAs?.[place.name]) || null}
+        onOpenCommit={(hash) => onOpenInHistory({ hash, changedMeanwhile: [] })}
         onMerge={onMerge}
         onNewBranch={onNewBranch}
         onOpenWork={onOpenWork}

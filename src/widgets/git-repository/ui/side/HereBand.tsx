@@ -1,10 +1,11 @@
 import type { ReactNode, Ref } from "react";
 import { useTranslations } from "use-intl";
 
-import type { ListedRefs, PastDefault } from "@/shared/contract/git-history";
+import type { ListedRefs } from "@/shared/contract/git-history";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 
 import type { AgentState } from "../../lib/agents-on-branches";
+import type { BranchesPast } from "../../lib/branches-by-need";
 import { useCommitAge } from "../../model/use-commit-age";
 import { INK } from "./side-class";
 import { SideBand, type BranchPicker } from "./SideBand";
@@ -15,7 +16,7 @@ export interface Here {
   status: Pick<GitStatusResult, "branch" | "detached" | "headShortHash" | "upstream">;
   /** `null` until they are read. */
   refs: ListedRefs | null;
-  past: PastDefault | null | undefined;
+  past: BranchesPast | null | undefined;
   agents: ReadonlyMap<string, AgentState>;
   /** What the bar's presses say of the branch, before what the default branch lacks of it. */
   said: ReactNode;
@@ -31,6 +32,7 @@ export function HereBand({ status, refs, past, agents, said, picker, isOpen, isI
   const upstream = here?.upstream?.kind === "held" ? here.upstream : null;
   // The default branch has no count of its own: what it holds over the one all are measured against is its distance from it.
   const commits = here === null ? null : (past?.commits?.[here.name] ?? (upstream !== null && upstream.name === past?.against ? (upstream.apart?.ahead ?? null) : null));
+  const hasLanded = here !== null && past?.landedAs?.[here.name] !== undefined;
   const seen = here === null ? null : (agents.get(here.name) ?? null);
   const agent = seen === "open" ? null : seen;
   const lastCommitAt = commits === null && past !== undefined ? (here?.committedAt ?? null) : null;
@@ -48,7 +50,8 @@ export function HereBand({ status, refs, past, agents, said, picker, isOpen, isI
     if (status.detached) return <span className="truncate">{t("place.alone")}</span>;
     return (
       <>
-        <BranchFacts agent={agent} commits={commits} against={past?.against ?? ""} quiet={INK.plain} />
+        <BranchFacts agent={agent} commits={hasLanded ? null : commits} against={past?.against ?? ""} quiet={INK.plain} />
+        {hasLanded ? <span data-side-landed="" className="truncate">{t("place.landed", { branch: past?.against ?? "" })}</span> : null}
         {lastCommitAt === null ? null : <span className="truncate">{t("side.lastCommitAt", { when: ageOf(lastCommitAt) })}</span>}
       </>
     );

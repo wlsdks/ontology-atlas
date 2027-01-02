@@ -197,7 +197,7 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
       );
     case "fold": {
       if (isGroupOf(row.holds)) {
-        const isMerged = row.holds === "merged";
+        const isMerged = row.holds !== "elsewhere";
         const head = press(INK.plain, cn(GROUP_EDGE, "mt-1.5 h-8"), <>
           <span className="min-w-0 truncate">{t(`side.${row.holds}`)}</span>
           <span data-side-beside="" className={cn(GROUP_COUNT, INK.quiet)}>{row.count}</span>
@@ -206,11 +206,11 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
         if (!isMerged) return <ListLine {...frame}>{head}</ListLine>;
         return (
           <ListLine {...frame}>
-            <Tooltip {...GROUP_HINT} content={t("side.mergedHint", { branch: against ?? "" })}>{head}</Tooltip>
+            <Tooltip {...GROUP_HINT} content={t(row.holds === "landed" ? "side.landedHint" : "side.mergedHint", { branch: against ?? "" })}>{head}</Tooltip>
             {/* Its own width, so the press before it ends where it begins. */}
-            <span className="mt-1.5 flex h-8 shrink-0 items-center pr-5 pl-2">
+            {row.holds === "landed" ? null : <span className="mt-1.5 flex h-8 shrink-0 items-center pr-5 pl-2">
               <Button size="xs" variant="outline" data-testid="git-side-delete-merged" onClick={onDeleteMerged} className="h-6 px-2.25 text-label">{t("deleteBranches.press")}</Button>
-            </span>
+            </span>}
           </ListLine>
         );
       }
