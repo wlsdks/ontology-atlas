@@ -77,12 +77,13 @@ describe('railDestinationsForVaultShape', () => {
     expect(drawn(busy)).toBe('map architecture library | forYou workStatus tickets changes git | agents atlasHand thisComputer automations | myConstellation');
   });
 
-  it('keeps the wiki rail, and an organization rail with a typed document, as the folder earns them, Automations included', () => {
-    for (const parts of [shape({ wiki: true }), shape({ organization: true, organizationDocuments: true }), shape({ organization: true, organizationDocuments: true, wiki: true })]) {
-      expect([...railDestinationsForVaultShape(parts)]).toEqual([...destinationsForVaultShape(parts)]);
+  it('keeps the wiki rail with its Automations, and leaves them, which do not run there, to the key of an organization folder', () => {
+    expect([...railDestinationsForVaultShape(shape({ wiki: true }))]).toEqual([...destinationsForVaultShape(shape({ wiki: true }))]);
+    for (const parts of [shape({ organization: true, organizationDocuments: true }), shape({ organization: true, organizationDocuments: true, wiki: true })]) {
+      expect([...railDestinationsForVaultShape(parts), 'automations'].sort()).toEqual([...destinationsForVaultShape(parts)].sort());
     }
     expect(drawn(railDestinationsForVaultShape(shape({ organization: true, organizationDocuments: true })))).toBe(
-      'teach today organizationMap flow organization measures deliverables | git agents atlasHand thisComputer automations',
+      'teach today organizationMap flow organization measures deliverables | git agents atlasHand thisComputer',
     );
   });
 

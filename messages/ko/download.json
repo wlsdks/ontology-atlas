@@ -69,7 +69,7 @@
       "rows": {
         "tasks": "Claude Code에게 일 맡기기, Claude Code·Codex와 대화",
         "screens": "{map}, {library}, {tickets}, {git}, MCP",
-        "code": "{changes}와 {map}에서 연결한 코드 폴더 읽기",
+        "code": "{architecture}, 그리고 {changes}와 {map}에서 연결한 코드 폴더 읽기",
         "accounts": "Claude 계정 여러 개, 구독 사용량",
         "browser": "{workStatus} › 브라우저 탭",
         "cleanup": "{workStatus} › 워크트리 정리",
