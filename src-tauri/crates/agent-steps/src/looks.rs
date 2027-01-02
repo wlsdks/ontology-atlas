@@ -1,6 +1,6 @@
 //! How a worktree stood at two moments, and what is not the same.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use agent_undo::ContentStore;
@@ -71,6 +71,12 @@ pub(crate) struct Changed {
 }
 
 impl Changed {
+    /// The texts of files that went.
+    pub(crate) fn texts_gone(&self) -> HashSet<String> {
+        let gone = self.files.iter().filter_map(StepFile::text_gone);
+        gone.cloned().collect()
+    }
+
     pub(crate) fn names(&self) -> impl Iterator<Item = &str> {
         let files = self.files.iter().map(|file| &file.path);
         let others = self.unsure.iter().chain(&self.was_there);

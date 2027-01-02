@@ -8,12 +8,13 @@
 //! every launch calls, nor after it when the app's data folder cannot be named. Only a test build opens
 //! it, for a test that sets no grants of its own through `EnforcedScope`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
 use ::confined_files::{StoredError, StoredRecord};
+pub(crate) use left_the_list::Took;
 use narrowing::covers;
 pub(crate) use narrowing::{ListedBy, ListedFolder, MapCode, TakenOff, place_of};
 use record::{change_record, read_persisted, read_record};
@@ -33,6 +34,8 @@ pub(crate) struct Registry {
     /// commands can read. A binding may name any folder inside one, so
     /// `harness_source::authorized_source_root` refuses a dot or secret folder below it.
     sources: HashSet<PathBuf>,
+    /// The repository found around a vault as it was granted.
+    repositories: HashMap<PathBuf, PathBuf>,
     /// Folders the person chose since launch that their record does not hold yet, for vaults and for
     /// code. One the record could not take waits here for the next save.
     unrecorded_vaults: HashSet<PathBuf>,
@@ -124,6 +127,7 @@ impl Registry {
         if let Some(repo) = repo_root {
             let repo = comparable(&repo).to_path_buf();
             self.removals.is_read_anew(&repo);
+            self.repositories.insert(root.clone(), repo.clone());
             self.sources.insert(repo);
         }
         self.removals.opens_anew(&root);

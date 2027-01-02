@@ -101,8 +101,16 @@ impl StepFile {
 #[serde(rename_all = "camelCase")]
 pub struct TextLeft {
     pub path: String,
-    /// The SHA-256 of its bytes. No copy is kept for it.
+    /// The SHA-256 of its bytes.
     pub hash: String,
+}
+
+fn text_left(path: &str, copy: Option<&FileCopy>) -> Option<TextLeft> {
+    let hash = copy?.hash.clone()?;
+    Some(TextLeft {
+        path: path.to_owned(),
+        hash,
+    })
 }
 
 /// What changed during a step and is not taken back with it.
@@ -113,9 +121,13 @@ pub struct Untold {
     pub of_others_too: Vec<String>,
     /// The person may have written them: the call waited for an answer, or the look came too late.
     pub unsure: Vec<String>,
-    /// What those of both lists held then, as far as it was read.
+    /// What those of both lists held then, as far as it was read. No copy is kept for it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub texts: Vec<TextLeft>,
+    /// What stood before in those that another program wrote last. Their copies are kept as long as the
+    /// step: where the command had written over what the person had not committed, no other is left.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub texts_before: Vec<TextLeft>,
     /// They stood in the folder before, where Git did not show them. Nothing of them is copied.
     pub was_there: Vec<String>,
     /// Calls that nobody could look at in time, so what they changed is not known.
@@ -138,16 +150,19 @@ impl Untold {
     }
 
     fn keeps_text_of(&mut self, file: &StepFile) {
-        let hash = file.after.as_ref().and_then(|copy| copy.hash.clone());
-        self.texts.extend(hash.map(|hash| TextLeft {
-            path: file.path.clone(),
-            hash,
-        }));
+        self.texts
+            .extend(text_left(&file.path, file.after.as_ref()));
+    }
+
+    pub(crate) fn keeps_what_stood_before(&mut self, file: &StepFile) {
+        let before = text_left(&file.path, file.before.as_ref());
+        self.texts_before.extend(before);
     }
 
     pub(crate) fn is_sure_of(&mut self, path: &str) {
         self.unsure.retain(|one| one != path);
         self.texts.retain(|text| text.path != path);
+        self.texts_before.retain(|text| text.path != path);
     }
 
     pub(crate) fn is_nothing(&self) -> bool {
@@ -219,6 +234,8 @@ impl Step {
             .files
             .iter()
             .flat_map(|file| [&file.before, &file.after]);
-        copies.flatten().filter_map(|copy| copy.hash.as_deref())
+        let of_files = copies.flatten().filter_map(|copy| copy.hash.as_deref());
+        let of_the_left = self.untold.texts_before.iter().map(|text| &*text.hash);
+        of_files.chain(of_the_left)
     }
 }

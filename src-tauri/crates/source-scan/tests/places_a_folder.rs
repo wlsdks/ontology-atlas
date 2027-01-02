@@ -53,6 +53,7 @@ fn a_folder_reached_through_a_link_is_placed_by_where_it_really_is_whatever_it_i
 fn a_folder_outside_the_top_or_with_a_name_git_cannot_be_asked_about_is_not_placed() {
     use std::os::unix::ffi::OsStrExt;
 
+    tempfile::allow_names_windows_cannot_have();
     let scratch = Scratch::new("placement-refused");
     let top = scratch.path().join("top");
     let inside = top.join("vault");

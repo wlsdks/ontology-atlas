@@ -923,6 +923,7 @@ mod tests {
 
     #[test]
     fn a_device_name_bars_a_new_file_but_not_one_that_is_already_there() {
+        tempfile::allow_names_windows_cannot_have();
         let (_directory, root) = vault();
         assert!(matches!(
             refusal(root.write_path("elements/aux")),

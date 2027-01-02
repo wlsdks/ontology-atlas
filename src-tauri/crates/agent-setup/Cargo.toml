@@ -49,7 +49,7 @@ libc = "0.2"
 test-folder = { path = "../test-folder", features = ["one-build"] }
 test-git-settings = { path = "../test-git-settings" }
 # Folders of the tests. MIT OR Apache-2.0.
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 # The hooks every area crate asks for, so that their tests share one build of the crates below
 # (`source-rules/tests/one_build_of_the_app.rs`).
 actor-kit = { path = "../actor-kit", features = ["test-hooks"] }

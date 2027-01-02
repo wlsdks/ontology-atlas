@@ -322,6 +322,8 @@ fn an_ignore_file_above_the_surveyed_folder_changes_what_it_counts() {
 
 #[test]
 fn a_package_folder_named_with_pattern_characters_is_asked_about_literally() {
+    #[cfg(not(windows))]
+    tempfile::allow_names_windows_cannot_have();
     // Windows refuses `*` in a file name; `[1]` alone is still a pattern there, one that would
     // match the other folder.
     let (folder, other) = if cfg!(windows) {

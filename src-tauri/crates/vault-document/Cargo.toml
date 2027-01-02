@@ -41,7 +41,7 @@ pulldown-cmark = { version = "0.13.6", default-features = false }
 [dev-dependencies]
 serde_json = "1.0.157"
 proptest = "1"
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 # The YAML 1.2 oracle of the frontmatter property test: where it and our parser both accept a
 # document they must agree. MIT OR Apache-2.0; a dev dependency only, never linked into the program.
 saphyr = "0.4"

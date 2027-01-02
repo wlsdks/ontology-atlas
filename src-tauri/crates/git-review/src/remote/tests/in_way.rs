@@ -326,6 +326,8 @@ fn a_link_where_or_above_where_a_file_would_come_stops_the_pull() {
 
 #[test]
 fn unusual_names_are_found_and_named_as_they_are() {
+    #[cfg(not(windows))]
+    tempfile::allow_names_windows_cannot_have();
     let mut names = vec!["it's 100% \u{ac00}.md", "a -> b", "-rf"];
     if cfg!(unix) {
         names.extend(["tab\there", "line\nbreak", "\"quoted\"", ":(top)x"]);

@@ -381,6 +381,8 @@ fn status_claims_no_commits_only_here_on_a_detached_head_or_a_branch_with_no_com
 /// longer started with the vault's folder and was warned about as staged outside it.
 #[test]
 fn a_staged_name_with_a_space_inside_the_vault_is_not_warned_about() {
+    #[cfg(not(windows))]
+    tempfile::allow_names_windows_cannot_have();
     let scratch = Scratch::new("staged-space-inside");
     fs::create_dir_all(scratch.work.join("docs")).unwrap();
     scratch.commit("docs/base.md", "base");

@@ -123,6 +123,8 @@ const A_NAME_GIT_QUOTES: &str = if cfg!(windows) {
 
 #[test]
 fn a_move_blanks_tests_and_documents_rewrite_nothing() {
+    #[cfg(not(windows))]
+    tempfile::allow_names_windows_cannot_have();
     let shop = Shop::new();
     let start = shop.head();
     shop.commit("docs/pay.md", &lines("text", 1..=9));

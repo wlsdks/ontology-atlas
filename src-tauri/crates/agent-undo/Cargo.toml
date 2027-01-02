@@ -31,7 +31,7 @@ atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
 # Lets a test stop, fail or race any one write of the store and of an undo (`fault_points`). The
 # released app never enables it.
 confined-files = { path = "../confined-files", features = ["test-hooks"] }
-tempfile = "3"
+tempfile = { package = "test-tempfile", path = "../test-tempfile" }
 test-git-settings = { path = "../test-git-settings" }
 
 [lints]
