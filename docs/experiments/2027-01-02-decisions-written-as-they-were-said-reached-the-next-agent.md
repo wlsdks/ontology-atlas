@@ -93,13 +93,13 @@ An agent not told of the trial rated 24 unlabelled texts, though their form show
 which were ticket lines. Its model was not recorded.
 
 **Fixed before.** Design, marks and a run script were hashed just before the first
-run. Later came:
+run. The short script that calls each task's grader existed then but was not
+hashed; the graders were, each with its task. Later came:
 
 - Two new tasks, by an agent not told the question, written while the first
   sources ran. They were hashed after three had ended and before any run used them.
 - A second script, which only gave Python checkouts their own environment, and a
   sentence on running the tests for python-dotenv.
-- The short script that calls each task's grader was not hashed; the graders were.
 
 **Environment:** Claude Code 2.1.358, `--safe-mode`, default effort, a 20-minute
 guard, one run at a time; one Mac, 2027-01-02. Load at the runs' ends was 5.8 to
