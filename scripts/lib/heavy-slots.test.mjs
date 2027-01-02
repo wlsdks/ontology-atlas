@@ -9,8 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   acquireSlot, commandName, heavyCommandLine, holdLock, leasePlan, listHolders, measuresTime, runHeavy, shareOfMachine, slotCount,
-  whoLines,
-} from './heavy-slots.mjs';
+  whoLines, jobsLine } from './heavy-slots.mjs';
 import { roomWatch } from './heavy-queue.mjs';
 
 const SELF = fileURLToPath(new URL('./heavy-slots.mjs', import.meta.url));
