@@ -32,11 +32,11 @@ struct Seen {
 
 /// By its terminal.
 #[derive(Debug, Default)]
-pub(super) struct TaskEnds(BTreeMap<String, Seen>);
+pub(in crate::app_shell) struct TaskEnds(BTreeMap<String, Seen>);
 
 impl TaskEnds {
     /// Takes how each stands now. What an agent had ended before it was first heard here is no news.
-    pub(super) fn hears(&mut self, agents: Vec<AgentNow>, now: Instant) {
+    pub(in crate::app_shell) fn hears(&mut self, agents: Vec<AgentNow>, now: Instant) {
         let mut before = std::mem::take(&mut self.0);
         for agent in agents {
             let mut seen = before.remove(&agent.terminal).unwrap_or(Seen {
@@ -69,7 +69,7 @@ impl TaskEnds {
     }
 
     /// Those that stayed ended.
-    pub(super) fn settled(&mut self, now: Instant) -> Vec<TaskEnd> {
+    pub(in crate::app_shell) fn settled(&mut self, now: Instant) -> Vec<TaskEnd> {
         let told = self.0.iter_mut().filter_map(|(terminal, seen)| {
             let (_, took) = seen.untold.take_if(|(at, _)| *at + SETTLES <= now)?;
             Some(TaskEnd {
@@ -81,13 +81,13 @@ impl TaskEnds {
         told.collect()
     }
 
-    pub(super) fn due_at(&self) -> Option<Instant> {
+    pub(in crate::app_shell) fn due_at(&self) -> Option<Instant> {
         let untold = self.0.values().filter_map(|seen| seen.untold);
         untold.map(|(at, _)| at + SETTLES).min()
     }
 
     /// The terminals whose agents tell of themselves.
-    pub(super) fn terminals(&self) -> impl Iterator<Item = &str> {
+    pub(in crate::app_shell) fn terminals(&self) -> impl Iterator<Item = &str> {
         self.0.keys().map(String::as_str)
     }
 }

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use super::FLOOR_OVER_DOCK;
 use crate::app_shell::occasions::News;
-use crate::app_shell::tray::rows::Wish;
+use crate::app_shell::outside_window::sessions::Wish;
 
 /// How long each cell shows, from the brand catalogue.
 const TIMES: &str = include_str!("clip-times.json");

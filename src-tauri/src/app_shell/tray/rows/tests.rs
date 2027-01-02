@@ -451,16 +451,7 @@ fn one_project_that_stands_above_already_is_told_by_its_worktrees() {
 }
 
 #[test]
-fn a_name_keeps_both_ends_spells_out_hidden_signs_and_two_of_one_name_show_the_folder_above() {
-    assert_eq!(short("shop"), "shop");
-    let cut = short("customer-portal-backend-service");
-    assert_eq!(cut, "customer-por…end-service");
-    assert_eq!(cut.graphemes(true).count(), NAME_AT_MOST);
-    assert_eq!(short("a\u{202e}b\nc"), "a\\u{202e}b c");
-    // Korean from a Mac's file system comes as separate letters.
-    let apart = "\u{1112}\u{1161}\u{11ab}".repeat(24);
-    assert_eq!(short(&apart), apart);
-
+fn two_of_one_name_show_the_folder_above() {
     let far = [(1, "/a/x/web", Doing::Works), (2, "/b/x/web", Doing::Works)];
     let answer = tower(&[(0, &far)]).answer();
     let called = names(&answer.projects);

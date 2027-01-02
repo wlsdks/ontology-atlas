@@ -8,7 +8,7 @@ use crate::app_shell::closed_window::Kept;
 pub(in crate::app_shell) use crate::app_shell::language::Language;
 
 impl Language {
-    pub(super) fn of(locale: &str) -> Self {
+    pub(in crate::app_shell) fn of(locale: &str) -> Self {
         match locale {
             "ko" => Self::Korean,
             "ja" => Self::Japanese,
@@ -27,7 +27,7 @@ impl Language {
     }
 
     /// `project: what`.
-    pub(super) fn row(self, project: &str, what: &str) -> String {
+    pub(in crate::app_shell) fn row(self, project: &str, what: &str) -> String {
         match self {
             Self::English | Self::Korean => format!("{project}: {what}"),
             Self::Japanese | Self::Chinese => format!("{project}：{what}"),
@@ -35,7 +35,7 @@ impl Language {
     }
 
     /// What stands after a name, by itself.
-    pub(super) fn sentence(self, what: &str) -> String {
+    pub(in crate::app_shell) fn sentence(self, what: &str) -> String {
         let mut letters = what.chars();
         let first = letters.next().filter(|_| self == Self::English);
         first.map_or_else(
@@ -45,7 +45,7 @@ impl Language {
     }
 
     /// The name of the app and the state of its item, as it is read aloud.
-    pub(super) fn spoken(self, state: &str) -> String {
+    pub(in crate::app_shell) fn spoken(self, state: &str) -> String {
         match self {
             Self::English | Self::Korean => format!("Ontology Atlas, {state}"),
             Self::Japanese => format!("Ontology Atlas、{state}"),
@@ -59,7 +59,7 @@ const THEIR_PLACES: &str = "the terminals or apps they run in";
 
 /// Everything the item says. A time is written as the system writes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Phrase<'a> {
+pub(in crate::app_shell) enum Phrase<'a> {
     WaitsForLeave {
         since: Option<&'a str>,
     },
@@ -153,7 +153,11 @@ pub(super) enum Phrase<'a> {
 }
 
 /// What is said under the item as the window closes, or nothing.
-pub(super) fn at_closing(is_first: bool, kept: Kept, language: Language) -> Option<String> {
+pub(in crate::app_shell) fn at_closing(
+    is_first: bool,
+    kept: Kept,
+    language: Language,
+) -> Option<String> {
     let goes_on = (kept != Kept::default()).then(|| Phrase::GoesOn(kept).say(language));
     let stays = is_first.then(|| Phrase::Stays.say(language));
     let said: Vec<String> = goes_on.into_iter().chain(stays).collect();
@@ -161,7 +165,7 @@ pub(super) fn at_closing(is_first: bool, kept: Kept, language: Language) -> Opti
 }
 
 impl Phrase<'_> {
-    pub(super) fn say(self, language: Language) -> String {
+    pub(in crate::app_shell) fn say(self, language: Language) -> String {
         let [english, korean, japanese, chinese] = self.words();
         match language {
             Language::English => english,

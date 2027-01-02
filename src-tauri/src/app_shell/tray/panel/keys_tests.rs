@@ -4,7 +4,7 @@ use super::super::asked::tests::{Held, listed, runs, shown, task};
 use super::super::layout::tests::laid_out_with;
 use super::super::layout::{Group, Layout, Piece};
 use super::*;
-use crate::app_shell::tray::rows::{State, Wish};
+use crate::app_shell::outside_window::sessions::{State, Wish};
 
 /// A row, a card with two commands and a group that unfolds.
 fn layout() -> Layout {

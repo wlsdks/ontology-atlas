@@ -9,9 +9,9 @@ use tauri::AppHandle;
 
 use super::panel;
 use super::panel::Earlier;
-use super::rows::Shown;
 use crate::app_shell::asks_of_tasks::{Answer, Became};
 use crate::app_shell::control_tower;
+use crate::app_shell::outside_window::sessions::Shown;
 
 thread_local! {
     /// On the main thread.

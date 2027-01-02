@@ -6,7 +6,7 @@ use atlas_contract::Moment;
 use objc2::rc::Retained;
 use objc2_foundation::{NSDate, NSDateFormatter, NSLocale, NSString};
 
-use super::words::Language;
+use crate::app_shell::outside_window::words::Language;
 
 /// A weekday names one day for as long as this.
 const NAMED_BY_WEEKDAY_MS: i64 = 6 * 24 * 60 * 60 * 1000;

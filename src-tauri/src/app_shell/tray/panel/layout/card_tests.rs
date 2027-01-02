@@ -8,7 +8,7 @@ use super::super::tests::laid_out_with;
 use super::super::{Layout, WIDTH};
 use super::*;
 use crate::app_shell::asks_of_tasks::Became;
-use crate::app_shell::tray::rows::{Session, Shown};
+use crate::app_shell::outside_window::sessions::{Session, Shown};
 
 struct Open {
     shown: Shown,
@@ -278,7 +278,7 @@ fn what_leaves_a_card_takes_its_words_with_it_and_answers_nothing() {
 
 #[test]
 fn a_card_has_no_word_under_it_that_nobody_waits_or_that_lists_are_read() {
-    use crate::app_shell::tray::rows::Statement;
+    use crate::app_shell::outside_window::sessions::Statement;
     let says = |statement| {
         let mut open = Open::one("ls").becomes(Became::Sent);
         open.shown.statement = Some(statement);
@@ -336,7 +336,7 @@ fn every_sentence_fits_beside_its_buttons_in_every_language() {
     use super::super::super::drawing::width;
     use super::super::super::words::{Length, Waited};
     use super::super::BESIDE_BUTTON;
-    use crate::app_shell::tray::words::Language;
+    use crate::app_shell::outside_window::words::Language;
 
     let kinds = [
         Kind::LongCommand,

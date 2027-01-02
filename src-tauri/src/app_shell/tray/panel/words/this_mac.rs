@@ -1,7 +1,7 @@
 //! What the panel says of this Mac, in every language of the app.
 
-use super::super::super::words::Language;
 use super::{said_in, same};
+use crate::app_shell::outside_window::words::Language;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in super::super) enum OfMac<'a> {
@@ -127,6 +127,37 @@ impl OfMac<'_> {
                 format!("{name}フォルダ"),
                 format!("{name} 文件夹"),
             ],
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_figure_of_this_mac_stands_in_every_language() {
+        for language in [
+            Language::English,
+            Language::Korean,
+            Language::Japanese,
+            Language::Chinese,
+        ] {
+            for said in [
+                OfMac::Ports(Some(12)),
+                OfMac::Cores("12"),
+                OfMac::OfCores(12),
+                OfMac::Gigabytes("12"),
+                OfMac::OfGigabytes(12),
+                OfMac::Left(12),
+                OfMac::WholeDisk(12),
+                OfMac::Celsius(12),
+                OfMac::OfTurns("12"),
+                OfMac::MorePorts(12),
+                OfMac::Folder("12"),
+            ] {
+                assert!(said.in_(language).contains("12"), "{said:?} {language:?}");
+            }
         }
     }
 }

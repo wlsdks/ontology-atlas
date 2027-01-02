@@ -11,11 +11,11 @@ use agent_talk::Wanted;
 use atlas_contract::Moment;
 
 use self::command::{MOST_ROWS, Room, Row, cut_into_lines, rows_of};
-use super::super::rows::{OfTask, Session, Shown, State};
-use super::super::spelled_out::{has_right_to_left, on_one_line, spelled_out};
 use super::layout::Style;
 use super::words::asked::{Kind, Status};
 use crate::app_shell::asks_of_tasks::{Answer, Became, Words};
+use crate::app_shell::outside_window::sessions::{OfTask, Session, Shown, State};
+use crate::app_shell::outside_window::spelled_out::{has_right_to_left, on_one_line, spelled_out};
 
 pub(super) const COMMAND_WIDTH: f64 = 326.0;
 const OUTSIDE_WIDTH: f64 = 343.0;

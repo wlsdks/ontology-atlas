@@ -3,7 +3,6 @@
 
 mod long_waits;
 mod long_work;
-mod task_ends;
 mod waits_here;
 mod who_asks;
 
@@ -25,7 +24,6 @@ use tower_watch::{NotAsked, Standing, Surroundings, ToldHome, TowerWatch};
 use self::long_waits::LongWaits;
 pub(super) use self::long_work::Ended;
 use self::long_work::LongWork;
-use self::task_ends::{TaskEnd, TaskEnds};
 use self::waits_here::PageHears;
 pub(crate) use self::waits_here::WaitsHere;
 pub(super) use self::who_asks::Asking;
@@ -35,6 +33,7 @@ use super::closed_window::{
     comes_out, leaves, notices_sound, tells_of_tasks_over, tells_of_waits, tells_of_work_over,
 };
 use super::notice_sound::NOTICE_SOUND;
+use super::outside_window::task_ends::{TaskEnd, TaskEnds};
 use super::tray::{self, Appearance, Notice};
 
 /// Has the item and its panel drawn anew.

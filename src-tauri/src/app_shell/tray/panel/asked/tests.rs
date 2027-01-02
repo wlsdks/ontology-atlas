@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use agent_talk::Field;
 
-use super::super::super::rows::Wish;
 use super::*;
+use crate::app_shell::outside_window::sessions::Wish;
 
 pub(in super::super) fn wide(words: &str, style: Style) -> f64 {
     let letter = match style {

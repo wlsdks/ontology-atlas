@@ -5,9 +5,8 @@
 
 mod acts;
 mod body;
-mod calls;
 mod card;
-mod card_time;
+mod matter;
 mod show;
 mod strokes;
 
@@ -21,17 +20,19 @@ use tauri::AppHandle;
 
 use self::acts::{Feeling, Parting, Places, Scene, Shot, Story, Times};
 use self::body::{Body, Who};
-use self::calls::{Call, Calls, Matter, Why};
-use self::card::{Card, Says};
-use self::card_time::{Before, CardTime};
+use self::card::{Card, says};
+use self::matter::Matter;
 use self::show::Show;
 use self::strokes::Strokes;
 use super::clock;
 use super::panel::Ask;
-use super::rows::Shown;
 use super::{Language, NATIVE_TRAY_ID, answers_to, language, place_of};
 use crate::app_shell::closed_window::comes_out;
 use crate::app_shell::occasions::News;
+use crate::app_shell::outside_window::calls::{Call, Calls, Why};
+use crate::app_shell::outside_window::card_time::{Before, CardTime};
+use crate::app_shell::outside_window::says::Says;
+use crate::app_shell::outside_window::sessions::Shown;
 use crate::app_shell::paint::wants_no_motion;
 use crate::app_shell::system_calls::macos::panel::{
     Arrangement, KeyPanel, ReadAs, Timer, Touch, announce,
@@ -495,7 +496,7 @@ impl Out {
     ) -> Option<Self> {
         let (screen, places) = places(mtm, app)?;
         let language = language(app);
-        let spoken = Says::of(&matter, false, language).spoken();
+        let spoken = says(&matter, false, language).spoken();
         let body = Body::new(mtm, (Who::Moru, 1.0), &spoken, |touch| match touch {
             Touch::Pressed => is_opened(),
             Touch::Over { is_inside: true } => is_pointed_at(),
@@ -608,7 +609,7 @@ impl Out {
     }
 
     fn says_what(&self) -> Says {
-        Says::of(&self.matter, self.is_long, self.language)
+        says(&self.matter, self.is_long, self.language)
     }
 
     fn says(&mut self) {

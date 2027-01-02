@@ -6,8 +6,7 @@ use std::time::{Duration, Instant};
 
 use atlas_contract::Moment;
 
-use crate::app_shell::occasions::News;
-use crate::app_shell::tray::rows::{Session, Shown, State, Wish};
+use super::sessions::{Session, Shown, State, Wish};
 
 /// Whoever sits before the session has answered by then.
 const WAITS: Duration = Duration::from_secs(30);
@@ -17,7 +16,7 @@ const LATER: Duration = Duration::from_mins(1);
 const LONG: Duration = Duration::from_mins(5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Why {
+pub(in crate::app_shell) enum Why {
     Waits(Wish),
     Failed,
     Ended { minutes: u64 },
@@ -25,28 +24,11 @@ pub(super) enum Why {
 
 /// One he comes for.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Call {
-    pub(super) session: Session,
-    pub(super) why: Why,
+pub(in crate::app_shell) struct Call {
+    pub(in crate::app_shell) session: Session,
+    pub(in crate::app_shell) why: Why,
     /// How many more wait beside it.
-    pub(super) others: usize,
-}
-
-/// What he is out for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Matter {
-    Of(Box<Call>),
-    Is(News),
-}
-
-impl Matter {
-    /// Somebody waits, and he stays until they have their answer.
-    pub(super) const fn waits(&self) -> Option<&Call> {
-        match self {
-            Self::Of(call) if matches!(call.why, Why::Waits(_)) => Some(call),
-            Self::Of(_) | Self::Is(_) => None,
-        }
-    }
+    pub(in crate::app_shell) others: usize,
 }
 
 /// A session that got its answer and asks anew has another wait.
@@ -60,7 +42,7 @@ struct Seen {
 }
 
 #[derive(Debug, Default)]
-pub(super) struct Calls {
+pub(in crate::app_shell) struct Calls {
     waits: BTreeMap<Wait, Seen>,
     /// Those known to have failed. `None` before the first look: what failed before it is old.
     failed: Option<BTreeSet<String>>,
@@ -68,7 +50,7 @@ pub(super) struct Calls {
 
 impl Calls {
     /// Takes what is known now, and gives a session that failed since.
-    pub(super) fn follow(&mut self, shown: &Shown, now: Instant) -> Option<Call> {
+    pub(in crate::app_shell) fn follow(&mut self, shown: &Shown, now: Instant) -> Option<Call> {
         let waits = shown.waits.iter().filter(|one| waits_now(one).is_some());
         self.waits = waits
             .map(|one| {
@@ -101,7 +83,12 @@ impl Calls {
     }
 
     /// The wait to call the person for, the longest first. It counts as called for.
-    pub(super) fn call(&mut self, shown: &Shown, now: Instant, is_in_front: bool) -> Option<Call> {
+    pub(in crate::app_shell) fn call(
+        &mut self,
+        shown: &Shown,
+        now: Instant,
+        is_in_front: bool,
+    ) -> Option<Call> {
         let due = |seen: &Seen| !seen.was_called && seen.due <= now;
         if is_in_front {
             for seen in self.waits.values_mut().filter(|seen| due(seen)) {
@@ -119,7 +106,7 @@ impl Calls {
     }
 
     /// What the card is to say, while he is out for `agent` or for another that waits since.
-    pub(super) fn still(&self, shown: &Shown, agent: &str) -> Option<Call> {
+    pub(in crate::app_shell) fn still(&self, shown: &Shown, agent: &str) -> Option<Call> {
         let mut called = shown.waits.iter().filter(|one| {
             let seen = self.waits.get(&wait_of(one));
             seen.is_some_and(|seen| seen.was_called)
@@ -138,15 +125,15 @@ impl Calls {
     }
 
     /// How long this one waits already.
-    pub(super) fn long_at(&self, session: &Session) -> Option<Instant> {
+    pub(in crate::app_shell) fn long_at(&self, session: &Session) -> Option<Instant> {
         Some(self.waits.get(&wait_of(session))?.first + LONG)
     }
 
-    pub(super) fn is_due(&self, now: Instant) -> bool {
+    pub(in crate::app_shell) fn is_due(&self, now: Instant) -> bool {
         self.due_at().is_some_and(|due| due <= now)
     }
 
-    pub(super) fn due_at(&self) -> Option<Instant> {
+    pub(in crate::app_shell) fn due_at(&self) -> Option<Instant> {
         let uncalled = self.waits.values().filter(|seen| !seen.was_called);
         uncalled.map(|seen| seen.due).min()
     }
@@ -164,12 +151,12 @@ const fn waits_now(session: &Session) -> Option<Wish> {
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+pub(in crate::app_shell) mod tests {
     use super::*;
 
     const S: Duration = Duration::from_secs(1);
 
-    pub(in crate::app_shell::tray::moru_out) fn session(agent: &str, state: State) -> Session {
+    pub(in crate::app_shell) fn session(agent: &str, state: State) -> Session {
         Session {
             agent: agent.into(),
             project: "shop".into(),

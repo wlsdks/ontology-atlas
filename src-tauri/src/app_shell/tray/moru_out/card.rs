@@ -5,20 +5,20 @@ use objc2::rc::Retained;
 use objc2_app_kit::{NSBezierPath, NSFont};
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize};
 
-use super::calls::{Call, Matter, Why};
+use super::matter::Matter;
 use super::{is_under_the_pointer, shows};
 use crate::app_shell::dark_panel::{
     FIRST, GROUND, IVORY, ON_IVORY, Palette, SECOND, floating_window, in_each_space, part_view,
     wash,
 };
 use crate::app_shell::occasions::News;
+use crate::app_shell::outside_window::says::Says;
+use crate::app_shell::outside_window::sessions::cut_to_fit;
+use crate::app_shell::outside_window::words::{Language, Phrase};
 use crate::app_shell::paint::{black, fill, rect, rounded, stroke, white};
 use crate::app_shell::system_calls::macos::panel::{
     KeyPanel, PartView, ReadAs, draw_words, system_font, words_size,
 };
-use crate::app_shell::tray::rows::{Wish, cut_to_fit, short};
-use crate::app_shell::tray::spelled_out::on_one_line;
-use crate::app_shell::tray::words::{Language, Phrase};
 
 const WIDE: f64 = 272.0;
 const HIGH: f64 = 112.0;
@@ -33,72 +33,16 @@ const NAME: f64 = 14.0;
 const WHAT: f64 = 12.5;
 const PRESSED: f64 = 13.0;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Says {
-    pub(super) name: String,
-    pub(super) what: String,
-    pub(super) opens: String,
-    pub(super) leaves: String,
-}
-
-impl Says {
-    pub(super) fn of(matter: &Matter, is_long: bool, language: Language) -> Self {
-        let (name, what) = match matter {
-            Matter::Of(call) => of_a_session(call, is_long, language),
-            Matter::Is(news) => of_news(news, language),
-        };
-        let leaves = if matter.waits().is_some() {
-            Phrase::Later
-        } else {
-            Phrase::Close
-        };
-        Self {
-            name: on_one_line(&name),
-            what,
-            opens: Phrase::Open.say(language),
-            leaves: leaves.say(language),
-        }
-    }
-
-    pub(super) fn spoken(&self) -> String {
-        format!("{}. {}", short(&self.name), self.what)
-    }
-
-    /// As much of the name as one line of the card has room for.
-    fn name_on_the_card(&self, font: &NSFont) -> String {
-        cut_to_fit(&self.name, |name| words_size(name, font).width <= ROOM)
+pub(super) fn says(matter: &Matter, is_long: bool, language: Language) -> Says {
+    match matter {
+        Matter::Of(call) => Says::of(call, is_long, language),
+        Matter::Is(news) => Says::in_words(of_news(news, language), Phrase::Close, language),
     }
 }
 
-fn of_a_session(call: &Call, is_long: bool, language: Language) -> (String, String) {
-    let session = &call.session;
-    let name = match &session.worktree {
-        Some(worktree) => format!("{} · {worktree}", session.project),
-        None => session.project.clone(),
-    };
-    let what = match call.why {
-        Why::Waits(wish) => {
-            // With more of them the length would have no room.
-            let what = match (wish, is_long && call.others == 0) {
-                (Wish::Leave, false) => Phrase::WaitsForLeave { since: None },
-                (Wish::Answer, false) => Phrase::WaitsForAnswer { since: None },
-                (Wish::Leave, true) => Phrase::StillWaitsForLeave,
-                (Wish::Answer, true) => Phrase::StillWaitsForAnswer,
-            };
-            let what = language.sentence(&what.say(language));
-            if call.others > 0 {
-                let count = call.others;
-                format!("{what} · {}", Phrase::MoreWait { count }.say(language))
-            } else {
-                what
-            }
-        }
-        Why::Failed => Phrase::StoppedByAnError.say(language),
-        Why::Ended { minutes } => {
-            language.sentence(&Phrase::FinishedAfter { minutes }.say(language))
-        }
-    };
-    (name, what)
+/// As much of the name as one line of the card has room for.
+fn name_on_the_card(says: &Says, font: &NSFont) -> String {
+    cut_to_fit(&says.name, |name| words_size(name, font).width <= ROOM)
 }
 
 fn of_news(news: &News, language: Language) -> (String, String) {
@@ -231,7 +175,7 @@ fn draw(says: &Says, palette: Palette) {
     }
     let name = system_font(NAME, true, false);
     draw_words(
-        &says.name_on_the_card(&name),
+        &name_on_the_card(says, &name),
         rect(MARGIN, 14.0, ROOM, 20.0),
         &name,
         &FIRST.shown(),
@@ -244,9 +188,10 @@ fn draw(says: &Says, palette: Palette) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app_shell::outside_window::calls::tests::session;
+    use crate::app_shell::outside_window::calls::{Call, Why};
+    use crate::app_shell::outside_window::sessions::{State, Wish};
     use crate::app_shell::tray::moru_out::acts::tests::each_news;
-    use crate::app_shell::tray::moru_out::calls::tests::session;
-    use crate::app_shell::tray::rows::State;
 
     const LANGUAGES: [Language; 4] = [
         Language::English,
@@ -267,9 +212,9 @@ mod tests {
             why,
             others,
         };
-        let says = Says::of(&Matter::Of(Box::new(call)), false, Language::Korean);
+        let says = says(&Matter::Of(Box::new(call)), false, Language::Korean);
         let font = system_font(NAME, true, false);
-        let name = says.name_on_the_card(&font);
+        let name = name_on_the_card(&says, &font);
         assert!(words_size(&name, &font).width <= ROOM, "{name}");
         assert!(name.starts_with("주문과 결제"), "{name}");
         assert!(name.ends_with("다시 그리기"), "{name}");
@@ -297,8 +242,8 @@ mod tests {
         let matters: Vec<Matter> = of_sessions.chain(each_news().map(Matter::Is)).collect();
         for language in LANGUAGES {
             for matter in &matters {
-                let says = Says::of(matter, true, language);
-                let name = says.name_on_the_card(&system_font(NAME, true, false));
+                let says = says(matter, true, language);
+                let name = name_on_the_card(&says, &system_font(NAME, true, false));
                 let lines = [
                     (&name, NAME, true, ROOM),
                     (&says.what, WHAT, false, ROOM),

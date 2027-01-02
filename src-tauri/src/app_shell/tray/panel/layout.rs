@@ -11,8 +11,7 @@ use atlas_contract::Moment;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use super::super::by_itself::Cleared;
-use super::super::rows::{Named, Session, Shown, State, Statement, cut_to_fit, named};
-use super::super::words::Language;
+use super::super::rows::{Named, named};
 use super::asked::Cards;
 use super::keys::Stop;
 use super::leaders::Figures;
@@ -20,6 +19,8 @@ use super::moru::{self, Pose};
 use super::words::asked::Status;
 use super::words::{Length, Said, Waited, listed};
 use crate::app_shell::asks_of_tasks::Answer;
+use crate::app_shell::outside_window::sessions::{Session, Shown, State, Statement, cut_to_fit};
+use crate::app_shell::outside_window::words::Language;
 use agent_programs::plan_use::Plan;
 
 pub(super) use self::card::RING_AROUND;

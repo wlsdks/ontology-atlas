@@ -1,7 +1,7 @@
 //! What the panel says of the agents' plans, in every language of the app.
 
-use super::super::super::words::Language;
 use super::{said_in, same};
+use crate::app_shell::outside_window::words::Language;
 use agent_programs::plan_use::Lasts;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

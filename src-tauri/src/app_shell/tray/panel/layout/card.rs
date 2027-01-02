@@ -3,7 +3,6 @@
 
 use objc2_foundation::{NSPoint, NSRect};
 
-use super::super::super::rows::{Session, Wish};
 use super::super::asked::command::{Room, Row, cut_into_lines};
 use super::super::asked::{Ask, Card, Command, Mood, Stands};
 use super::super::words::Said;
@@ -14,6 +13,7 @@ use super::{
     TEXT_RIGHT, TWO_LINES, Text, Writer, read_aloud, rect, text,
 };
 use crate::app_shell::asks_of_tasks::Answer;
+use crate::app_shell::outside_window::sessions::{Session, Wish};
 
 const LEFT: f64 = 10.0;
 const WIDE: f64 = TEXT_RIGHT - LEFT;

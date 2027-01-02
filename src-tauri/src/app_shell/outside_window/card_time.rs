@@ -7,21 +7,21 @@ use std::time::{Duration, Instant};
 const LINGERS: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Before {
+pub(in crate::app_shell) struct Before {
     /// Nothing hides it: no app in full screen, no locked screen, no screen that sleeps.
-    pub(super) is_in_sight: bool,
-    pub(super) is_under_the_pointer: bool,
+    pub(in crate::app_shell) is_in_sight: bool,
+    pub(in crate::app_shell) is_under_the_pointer: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct CardTime {
+pub(in crate::app_shell) struct CardTime {
     stands: Duration,
     until: Instant,
     was_in_sight: bool,
 }
 
 impl CardTime {
-    pub(super) fn begins(now: Instant, stands: Duration) -> Self {
+    pub(in crate::app_shell) fn begins(now: Instant, stands: Duration) -> Self {
         Self {
             stands,
             until: now + stands,
@@ -29,20 +29,20 @@ impl CardTime {
         }
     }
 
-    pub(super) const fn until(&self) -> Instant {
+    pub(in crate::app_shell) const fn until(&self) -> Instant {
         self.until
     }
 
-    pub(super) fn is_over(&self, now: Instant) -> bool {
+    pub(in crate::app_shell) fn is_over(&self, now: Instant) -> bool {
         self.until <= now
     }
 
-    pub(super) fn lasts_at_least(&mut self, until: Instant) {
+    pub(in crate::app_shell) fn lasts_at_least(&mut self, until: Instant) {
         self.until = self.until.max(until);
     }
 
     /// Asked while the card stands, and at once when it comes into sight or goes out of it.
-    pub(super) fn goes_on(&mut self, now: Instant, before: Before) {
+    pub(in crate::app_shell) fn goes_on(&mut self, now: Instant, before: Before) {
         let comes_into_sight = before.is_in_sight && !self.was_in_sight;
         self.was_in_sight = before.is_in_sight;
         if comes_into_sight || (!before.is_in_sight && self.is_over(now)) {

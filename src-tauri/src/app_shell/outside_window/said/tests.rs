@@ -47,28 +47,6 @@ fn a_length_a_time_and_a_count_stand_in_every_language() {
 }
 
 #[test]
-fn every_figure_of_this_mac_stands_in_every_language() {
-    use super::this_mac::OfMac;
-    for language in EVERY {
-        for said in [
-            OfMac::Ports(Some(12)),
-            OfMac::Cores("12"),
-            OfMac::OfCores(12),
-            OfMac::Gigabytes("12"),
-            OfMac::OfGigabytes(12),
-            OfMac::Left(12),
-            OfMac::WholeDisk(12),
-            OfMac::Celsius(12),
-            OfMac::OfTurns("12"),
-            OfMac::MorePorts(12),
-            OfMac::Folder("12"),
-        ] {
-            assert!(said.in_(language).contains("12"), "{said:?} {language:?}");
-        }
-    }
-}
-
-#[test]
 fn leave_and_an_answer_are_told_apart() {
     for language in EVERY {
         for said in [

@@ -68,7 +68,7 @@ fn popover(text: &str, mtm: MainThreadMarker) -> objc2::rc::Retained<NSPopover> 
 
 #[cfg(test)]
 mod tests {
-    use super::super::words::{Language, Phrase};
+    use crate::app_shell::outside_window::words::{Language, Phrase};
 
     /// macOS draws the words only on the main thread, which no test has; here they are kept short.
     #[test]

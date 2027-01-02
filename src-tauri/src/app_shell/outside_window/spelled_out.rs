@@ -49,7 +49,7 @@ fn hides(sign: char) -> bool {
 }
 
 /// Line breaks and tabs stay: they are part of how a script reads.
-pub(super) fn spelled_out(text: &str) -> String {
+pub(in crate::app_shell) fn spelled_out(text: &str) -> String {
     let mut spelled = String::with_capacity(text.len());
     let mut marks = Marks::default();
     for sign in text.chars() {
@@ -90,7 +90,7 @@ pub(in crate::app_shell) fn on_one_line(text: &str) -> String {
 }
 
 /// The words around such a letter are drawn in another order than they run.
-pub(super) fn has_right_to_left(text: &str) -> bool {
+pub(in crate::app_shell) fn has_right_to_left(text: &str) -> bool {
     let class = CodePointMapData::<BidiClass>::new();
     let turns = [
         BidiClass::RightToLeft,

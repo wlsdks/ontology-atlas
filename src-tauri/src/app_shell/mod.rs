@@ -33,6 +33,8 @@ pub(crate) mod occasions;
 pub(crate) mod open_file_limit;
 pub(crate) mod open_in_editor;
 pub(crate) mod opens_with_mac;
+#[cfg(target_os = "macos")]
+mod outside_window;
 pub(crate) mod own_pages;
 #[cfg(target_os = "macos")]
 mod paint;

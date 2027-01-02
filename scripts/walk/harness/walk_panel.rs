@@ -12,8 +12,8 @@ use tauri::AppHandle;
 use super::super::super::plan_use;
 use agent_programs::plan_use::{Lasts, Plan, PlanWindow, Used};
 use super::super::super::this_mac;
-use super::super::rows::{OfTask, Session, Shown, State, Statement, Wish};
-use super::super::words::Language;
+use crate::app_shell::outside_window::sessions::{OfTask, Session, Shown, State, Statement, Wish};
+use crate::app_shell::outside_window::words::Language;
 use super::super::{DRAWN, answers_to, control_tower, language, to_tell};
 use super::layout::Part;
 use super::{

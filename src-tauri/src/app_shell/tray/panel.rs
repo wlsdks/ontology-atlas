@@ -42,9 +42,9 @@ use self::words::asked::Asked;
 use super::answering;
 use super::by_itself::Cleared;
 use super::clock::Clock;
-use super::rows::{OfTask, Session, Shown};
-use super::words::Language;
 use crate::app_shell::asks_of_tasks::{Answer, Became, Words};
+use crate::app_shell::outside_window::sessions::{OfTask, Session, Shown};
+use crate::app_shell::outside_window::words::Language;
 use crate::app_shell::paint::wants_no_motion;
 use crate::app_shell::plan_use;
 use crate::app_shell::system_calls::macos::panel::{

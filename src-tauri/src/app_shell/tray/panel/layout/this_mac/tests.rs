@@ -6,10 +6,10 @@ use super::super::{
     tests::{laid_out_on, nothing, said, session, setting},
 };
 use super::*;
+use crate::app_shell::outside_window::sessions::State;
 use crate::app_shell::this_mac::ThisMac;
 use crate::app_shell::tray::Language;
 use crate::app_shell::tray::panel::Cards;
-use crate::app_shell::tray::rows::State;
 
 const GIB: u64 = 1 << 30;
 

@@ -1,27 +1,16 @@
 //! The agents of started tasks that ask, one row for each, in place of the sessions the lists name.
 //! Atlas holds what they ask itself, so they stand here also where no list can be read.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use atlas_contract::Moment;
 use control_tower::Row;
 use tower_watch::Standing;
 
 use super::{Session, State, Wish, names};
 use crate::app_shell::asks_of_tasks::Request;
 use crate::app_shell::control_tower::Asking;
-use crate::app_shell::tray::spelled_out::on_one_line;
-
-/// What only the row of a started task has, without a word of what is asked.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(in crate::app_shell::tray) struct OfTask {
-    pub(in crate::app_shell::tray) id: String,
-    pub(in crate::app_shell::tray) terminal: String,
-    pub(in crate::app_shell::tray) folder: String,
-    pub(in crate::app_shell::tray) repository: PathBuf,
-    /// Each request by its id and when it came, the first first.
-    pub(in crate::app_shell::tray) asks: Vec<(String, Option<Moment>)>,
-}
+use crate::app_shell::outside_window::sessions::OfTask;
+use crate::app_shell::outside_window::spelled_out::on_one_line;
 
 /// Whether a request held here stands for this session.
 pub(super) fn is_of_one(row: &Row, asking: &Asking) -> bool {

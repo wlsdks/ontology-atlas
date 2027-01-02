@@ -8,8 +8,6 @@ mod moru_out;
 mod one_line;
 mod panel;
 mod rows;
-mod spelled_out;
-mod words;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -24,9 +22,7 @@ use tower_watch::Standing;
 
 pub(crate) use self::by_itself::{ActsAlone, Cleared};
 use self::panel::{Ask, Host};
-use self::rows::{Item, Picture, Shown};
-pub(super) use self::spelled_out::on_one_line;
-pub(super) use self::words::Language;
+use self::rows::{Item, Picture};
 use super::asks_of_tasks::Task;
 use super::closed_window::{self, Kept};
 use super::control_tower::{self, Asking, Ended};
@@ -34,6 +30,10 @@ use super::deep_link::{
     keep_agents, keep_automations, keep_resources, keep_session, keep_session_setting, keep_task,
 };
 use super::occasions::News;
+use super::outside_window::sessions::Shown;
+pub(super) use super::outside_window::spelled_out::on_one_line;
+pub(super) use super::outside_window::words::Language;
+use super::outside_window::words::{Phrase, at_closing};
 use super::plan_use;
 use super::quit::ask_to_quit;
 use super::quit_when_done;
@@ -303,7 +303,7 @@ fn answers_to(app: &AppHandle, ask: Ask) {
 /// Says under the item, once, that Atlas stays. On the main thread.
 /// `true` when it stands there, and when there was nothing to say.
 pub(super) fn says_what_stays(app: &AppHandle, is_first: bool, kept: Kept) -> bool {
-    let Some(text) = words::at_closing(is_first, kept, language(app)) else {
+    let Some(text) = at_closing(is_first, kept, language(app)) else {
         return true;
     };
     let stands = if is_first {
@@ -321,14 +321,14 @@ pub(super) fn says_what_stays(app: &AppHandle, is_first: bool, kept: Kept) -> bo
 }
 
 pub(super) fn says_it_opens_with_mac<R: Runtime>(app: &AppHandle<R>) {
-    says(app, words::Phrase::OpensWithMac);
+    says(app, Phrase::OpensWithMac);
 }
 
 pub(super) fn says_when_it_ends(app: &AppHandle) {
-    says(app, words::Phrase::EndsWhenDone);
+    says(app, Phrase::EndsWhenDone);
 }
 
-fn says<R: Runtime>(app: &AppHandle<R>, phrase: words::Phrase<'_>) {
+fn says<R: Runtime>(app: &AppHandle<R>, phrase: Phrase<'_>) {
     let text = phrase.say(language(app));
     let Some(tray) = app.tray_by_id(NATIVE_TRAY_ID) else {
         return;

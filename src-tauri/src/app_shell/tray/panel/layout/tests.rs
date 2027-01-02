@@ -1,8 +1,8 @@
 use tower_watch::Whereabouts;
 
-use super::super::super::rows::Wish;
 use super::super::asked::tests::wide;
 use super::*;
+use crate::app_shell::outside_window::sessions::Wish;
 
 const NOW_MIN: i64 = 10_000;
 

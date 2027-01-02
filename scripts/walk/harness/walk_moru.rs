@@ -11,7 +11,7 @@ use objc2_app_kit::{NSView, NSWindow};
 use objc2_foundation::{MainThreadMarker, NSDictionary, NSString};
 use tauri::AppHandle;
 
-use super::super::rows::{Session, Shown, State, Wish};
+use crate::app_shell::outside_window::sessions::{Session, Shown, State, Wish};
 use super::{MORU, Moru, News, brings, follows, is_opened, is_pointed_at, is_sent_away, is_tickled, tells, time_passed, with_moru};
 
 pub(super) static IS_IN_SIGHT: AtomicBool = AtomicBool::new(true);
