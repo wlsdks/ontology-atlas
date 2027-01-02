@@ -66,9 +66,11 @@ pub fn repository_folder(folder: &Path) -> PathBuf {
 }
 
 fn shared_by_worktrees(real: &Path, may_look_at: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
-    let shared = real
+    let found = real
         .ancestors()
-        .find_map(|above| shared_git_folder(above, may_look_at))?;
+        .find_map(|above| shared_git_folder(above, may_look_at).transpose())?;
+    // A repository that leads where nobody may look is still the one that holds the folder.
+    let shared = found.ok()?;
     Some(with_its_folders_resolved(&shared))
 }
 
@@ -133,28 +135,43 @@ fn folded(name: &str) -> String {
     nfc.normalize(&one_case).into_owned()
 }
 
+/// It leads where `may_look_at` refuses to look.
+struct NotLookedAt;
+
 /// `None` where `folder` is not the top of a worktree.
-fn shared_git_folder(folder: &Path, may_look_at: &dyn Fn(&Path) -> bool) -> Option<PathBuf> {
-    let looked_at = |path: PathBuf| may_look_at(&path).then_some(path);
+fn shared_git_folder(
+    folder: &Path,
+    may_look_at: &dyn Fn(&Path) -> bool,
+) -> Result<Option<PathBuf>, NotLookedAt> {
+    let looked_at = |path: PathBuf| may_look_at(&path).then_some(path).ok_or(NotLookedAt);
     let entry = looked_at(folder.join(".git"))?;
-    let kind = std::fs::metadata(literal_path(&entry)).ok()?;
+    let Ok(kind) = std::fs::metadata(literal_path(&entry)) else {
+        return Ok(None);
+    };
     if kind.is_dir() {
-        return is_git_folder(&entry, may_look_at).then_some(entry);
+        for held in ["objects", "refs"] {
+            looked_at(entry.join(held))?;
+        }
+        return Ok(is_git_folder(&entry).then_some(entry));
     }
-    let own = looked_at(folder.join(pointed_path(&entry, "gitdir:")?))?;
-    match pointed_path(&looked_at(own.join("commondir"))?, "") {
-        Some(shared) => looked_at(own.join(shared)),
-        None => Some(own),
-    }
+    let Some(own) = pointed_path(&entry, "gitdir:") else {
+        return Ok(None);
+    };
+    let own = looked_at(folder.join(own))?;
+    Ok(Some(
+        match pointed_path(&looked_at(own.join("commondir"))?, "") {
+            Some(shared) => looked_at(own.join(shared))?,
+            None => own,
+        },
+    ))
 }
 
 /// As Git tells one: it walks past a folder of that name that is none.
-fn is_git_folder(folder: &Path, may_look_at: &dyn Fn(&Path) -> bool) -> bool {
+fn is_git_folder(folder: &Path) -> bool {
     let is_there = |name: &str| std::fs::symlink_metadata(literal_path(&folder.join(name)));
     is_there("HEAD").is_ok()
         && ["objects", "refs"].iter().all(|name| {
-            let held = folder.join(name);
-            may_look_at(&held) && std::fs::metadata(literal_path(&held)).is_ok_and(|it| it.is_dir())
+            std::fs::metadata(literal_path(&folder.join(name))).is_ok_and(|it| it.is_dir())
         })
 }
 

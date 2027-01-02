@@ -162,6 +162,12 @@ fn a_path_a_repository_holds_is_looked_at_only_where_that_is_allowed() {
             top.display()
         );
     }
+    // One inside another stays its own, also where nobody looks.
+    let inner = linked.join("inner");
+    fs::create_dir(&inner).unwrap();
+    fs::write(inner.join(".git"), "gitdir: ../../gone\n").unwrap();
+    let stays_in = |path: &Path| !path.components().any(|part| part.as_os_str() == "gone");
+    assert!(!is_one_repository(&inner, &linked, stays_in));
 }
 
 #[cfg(unix)]

@@ -197,7 +197,7 @@ Everything in C; changing what a hard link means; a build for Windows on Arm; si
   - **Every file left out has a word:** a link at the top of the repository, a hook of the repository, a special file, and a count of the files in `docs/experiments` that are only in the cloud, since their names may not leave. A guide that was left out keeps the page from saying that there is none.
   - **A folder that is there and does not open** is told apart from one that is gone.
   - **A folder that may be passed through and not opened** stands above many a folder on a company's share. The walk then asks Windows for the rest of the path at once with `OBJ_DONT_REPARSE`, which refuses a link anywhere on it and follows none.
-  - **The `.git` a folder holds** is followed by Atlas's own code only where the same question allows it, since whoever wrote the repository wrote that path. Git itself is under Risks.
+  - **The `.git` a folder holds** is followed only where the same question allows it when a project is opened, since whoever wrote the repository wrote that path. Merged, and an act in a repository, go where Git goes, which is under Risks.
   - **A hook's path spelled as Windows spells one** (`C:`, `%NAME%`, a backslash) is told as not checked on every system.
   - **A later read that hangs** leaves the last report standing without a word; Read files again starts anew.
   - **A folder that gives no answer** is named after 20 seconds; the older read goes on behind, as nothing ends an open that hangs.

@@ -54,23 +54,43 @@ pub(crate) struct Relative {
 /// `NtCreateFile` of `name` relative to `folder`, synchronous, with a reparse point at the name
 /// opened as itself (`FILE_OPEN_REPARSE_POINT`).
 pub(crate) fn open_relative(folder: &File, name: &OsStr, how: Relative) -> io::Result<File> {
-    open_units(folder, &name_units(name)?, how, OBJ_CASE_INSENSITIVE)
+    open_units(Some(folder), &name_units(name)?, how, OBJ_CASE_INSENSITIVE)
 }
 
 /// The last of `names`, each in the folder before it and the first in `folder`, where the folders between
-/// may be passed through and not opened. Windows itself refuses a link among them or at the end, with
-/// `ERROR_REPARSE_POINT_ENCOUNTERED` (`OBJ_DONT_REPARSE`), and follows none.
+/// may be passed through and not opened. Windows itself refuses a link among them, with
+/// `ERROR_REPARSE_POINT_ENCOUNTERED` (`OBJ_DONT_REPARSE`), and follows none; one at the end is opened as
+/// itself or refused.
 pub(crate) fn open_through(folder: &File, names: &[&OsStr], how: Relative) -> io::Result<File> {
+    let path = path_units(names)?;
+    let flags = OBJ_CASE_INSENSITIVE | OBJ_DONT_REPARSE;
+    open_units(Some(folder), &path, how, flags)
+}
+
+/// [`open_through`] from the top of `share` on `host`, which may be passed through as well.
+pub(crate) fn open_through_share(
+    host: &OsStr,
+    share: &OsStr,
+    names: &[&OsStr],
+    how: Relative,
+) -> io::Result<File> {
+    // `\\?\UNC` is a link of the system's own to this, which the flag would refuse.
+    let mut path: Vec<u16> = r"\Device\Mup\".encode_utf16().collect();
+    path.extend(path_units(&[&[host, share], names].concat())?);
+    open_units(None, &path, how, OBJ_CASE_INSENSITIVE | OBJ_DONT_REPARSE)
+}
+
+fn path_units(names: &[&OsStr]) -> io::Result<Vec<u16>> {
     let units: Vec<Vec<u16>> = names
         .iter()
         .map(|name| name_units(name))
         .collect::<io::Result<_>>()?;
-    let path = units.join(&u16::from(b'\\'));
-    open_units(folder, &path, how, OBJ_CASE_INSENSITIVE | OBJ_DONT_REPARSE)
+    Ok(units.join(&u16::from(b'\\')))
 }
 
+/// `units` are a name or a path in `folder`, or with none the whole path of an object.
 fn open_units(
-    folder: &File,
+    folder: Option<&File>,
     units: &[u16],
     how: Relative,
     flags: OBJECT_ATTRIBUTE_FLAGS,
@@ -84,7 +104,7 @@ fn open_units(
     };
     let attributes = OBJECT_ATTRIBUTES {
         Length: u32::try_from(std::mem::size_of::<OBJECT_ATTRIBUTES>()).unwrap_or(u32::MAX),
-        RootDirectory: folder.as_raw_handle(),
+        RootDirectory: folder.map_or(std::ptr::null_mut(), AsRawHandle::as_raw_handle),
         ObjectName: &raw const object_name,
         Attributes: flags,
         SecurityDescriptor: std::ptr::null(),
@@ -94,7 +114,7 @@ fn open_units(
     let mut status_block = IO_STATUS_BLOCK::default();
     // SAFETY: every pointer names a live value of the type the call reads or fills: the out
     // handle, the attributes whose name points into `units` (alive for the call, `length` bytes
-    // long) and whose root is the open folder handle, and the status block. No allocation size
+    // long) and whose root is the open folder handle or none, and the status block. No allocation size
     // and no extended attributes are passed.
     let status = unsafe {
         NtCreateFile(

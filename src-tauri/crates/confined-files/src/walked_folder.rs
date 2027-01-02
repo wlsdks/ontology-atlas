@@ -42,7 +42,7 @@ use windows_sys::Win32::System::SystemServices::IO_REPARSE_TAG_MOUNT_POINT;
 use crate::cloud_only::says_only_in_the_cloud;
 use crate::literal_path::{plain_path, verbatim_path};
 use crate::plain_file::path_of;
-use crate::relative_open::{Relative, open_relative, open_through};
+use crate::relative_open::{Relative, open_relative, open_through, open_through_share};
 
 /// A tag with this bit names another file: a symbolic link, a junction, a link of WSL (Microsoft,
 /// "Reparse Point Tags", `IsReparseTagNameSurrogate`).
@@ -253,51 +253,68 @@ fn open_from_the_drive(path: &Path) -> Result<File, WalkRefusal> {
     }
     let mut at = PathBuf::from(prefix.as_os_str());
     at.push("\\");
-    let mut folder = open_as_itself(&verbatim_path(&at)).map_err(refused_by)?;
     let names = parts
         .map(|part| match part {
             Component::Normal(name) => Ok(name),
             _ => Err(WalkRefusal::Missing),
         })
         .collect::<Result<Vec<_>, _>>()?;
+    let mut top = open_as_itself(&verbatim_path(&at)).map_err(refused_by);
     let mut left = names.as_slice();
-    while let Some((name, after)) = left.split_first() {
-        let is_last = after.is_empty();
-        let access = if is_last {
-            FILE_READ_ATTRIBUTES | FILE_LIST_DIRECTORY
-        } else {
-            FILE_READ_ATTRIBUTES
-        };
-        let next = match open_name(&folder, name, access) {
-            // A person may enter a folder and not open the one above it, as on a share of a company.
-            Err(WalkRefusal::Io(error))
-                if !is_last && error.kind() == io::ErrorKind::PermissionDenied =>
-            {
-                return open_past(&folder, left);
-            }
-            opened => opened?,
-        };
-        folder = match refuse_special(kind_of(&next)?) {
-            Ok(NameKind::Folder) => next,
-            Ok(_) => return Err(WalkRefusal::NotAFolder),
-            Err(WalkRefusal::Link) => {
-                let disk = mounted_disk(&next).ok_or(WalkRefusal::Link)?;
-                open_disk(&disk).map_err(refused_by)?
-            }
-            Err(refusal) => return Err(refusal),
-        };
+    if let (true, Prefix::UNC(host, share)) = (is_closed(&top), prefix.kind()) {
+        let (opened, after) = open_next(left, |names, how| {
+            open_through_share(host, share, names, how)
+        })?;
+        top = pass_folder(opened);
+        left = after;
+    }
+    let mut folder = top?;
+    while !left.is_empty() {
+        let (opened, after) = open_next(left, |names, how| match names {
+            [name] => open_relative(&folder, name, how),
+            _ => open_through(&folder, names, how),
+        })?;
+        folder = pass_folder(opened)?;
         left = after;
     }
     Ok(folder)
 }
 
-/// The folder at the end of `names`, where the first may be passed through and not opened.
-fn open_past(folder: &File, names: &[&OsStr]) -> Result<File, WalkRefusal> {
-    let how = reading(FILE_READ_ATTRIBUTES | FILE_LIST_DIRECTORY);
-    let end = open_through(folder, names, how).map_err(refused_by)?;
-    match refuse_special(kind_of(&end)?)? {
-        NameKind::Folder => Ok(end),
-        _ => Err(WalkRefusal::NotAFolder),
+/// A person may enter a folder and not open the one above it, as on a share of a company.
+fn is_closed(opened: &Result<File, WalkRefusal>) -> bool {
+    matches!(opened, Err(WalkRefusal::Io(error)) if error.kind() == io::ErrorKind::PermissionDenied)
+}
+
+/// The nearest of `names` that opens, past those that are closed, and the names after it.
+fn open_next<'a, 'n>(
+    names: &'a [&'n OsStr],
+    open: impl Fn(&[&'n OsStr], Relative) -> io::Result<File>,
+) -> Result<(File, &'a [&'n OsStr]), WalkRefusal> {
+    for count in 1..=names.len() {
+        let (nearest, after) = names.split_at(count);
+        let access = if after.is_empty() {
+            FILE_READ_ATTRIBUTES | FILE_LIST_DIRECTORY
+        } else {
+            FILE_READ_ATTRIBUTES
+        };
+        let opened = open(nearest, reading(access)).map_err(refused_by);
+        if after.is_empty() || !is_closed(&opened) {
+            return Ok((opened?, after));
+        }
+    }
+    Err(WalkRefusal::Missing)
+}
+
+/// What was opened, as the way on: a folder, or the disk a junction shows in its place.
+fn pass_folder(opened: File) -> Result<File, WalkRefusal> {
+    match refuse_special(kind_of(&opened)?) {
+        Ok(NameKind::Folder) => Ok(opened),
+        Ok(_) => Err(WalkRefusal::NotAFolder),
+        Err(WalkRefusal::Link) => {
+            let disk = mounted_disk(&opened).ok_or(WalkRefusal::Link)?;
+            open_disk(&disk).map_err(refused_by)
+        }
+        Err(refusal) => Err(refusal),
     }
 }
 
