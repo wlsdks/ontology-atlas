@@ -45,7 +45,7 @@ let on = "main";
 
 function Page() {
   const status = { initialized: true, repoRoot: folder, branch: on, detached: false, headHash: head, operation: null } as unknown as GitStatusResult;
-  const acts = useBranchActs({ vaultPath: folder, status, here: [], isBusy: false, refresh: async () => undefined, isOnScreen: () => true, onOpen: opened, onRefused: refused, onBegin: () => {}, failureLookup: () => undefined });
+  const acts = useBranchActs({ vaultPath: folder, status, here: [], isBusy: false, refresh: async () => undefined, isOnScreen: () => true, onOpen: opened, onRenamed: () => {}, onRefused: refused, onBegin: () => {}, failureLookup: () => undefined });
   const merge = useMerge({ vaultPath: folder, mine: "main", uncommitted: useKnownChangedFileCount(folder) ?? 3, acts, failureLookup: () => undefined });
   const said = useMergeSaid(folder, acts, { ...status, headHash: acts.said?.kind === "merged" ? acts.said.commit : head });
   const found = useFoundAside({ vaultPath: null, top: folder, readAgain: async () => undefined });

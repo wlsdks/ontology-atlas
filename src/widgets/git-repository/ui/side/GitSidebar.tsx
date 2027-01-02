@@ -14,7 +14,7 @@ import { GIT_EDGE, GIT_PAGE_GROUND } from "@/shared/ui/tokens/git-frame";
 import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { withoutIdle, type AgentState } from "../../lib/agents-on-branches";
-import { branchesByNeed } from "../../lib/branches-by-need";
+import { branchesByNeed, type BranchesPast } from "../../lib/branches-by-need";
 import { placeId, type GitPlace } from "../../lib/git-place";
 import { foldsOver, namesIn, NAMES_AT_A_LOOK, PLACE_HEIGHT, rowOver, SIDE_ROW_HEIGHT, sideItems, sideParts, sideRows, type SideRow } from "../../lib/side-rows";
 import type { DroppedStash, LeftCommit } from "../../model/branch-acts";

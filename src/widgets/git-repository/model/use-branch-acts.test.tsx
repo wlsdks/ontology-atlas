@@ -41,7 +41,7 @@ async function pressSwitch(known: number | null, found: object[], here: AgentHer
     return new Promise((resolve) => (answer = () => resolve({ rows: found, total: found.length })));
   });
   const wrapper = ({ children }: { children: ReactNode }) => <IntlProvider locale="en" messages={en}>{children}</IntlProvider>;
-  const { result } = renderHook(() => useBranchActs({ vaultPath: folder, status, here, isBusy: false, refresh: async () => order.push("read again"), isOnScreen: () => true, onOpen: () => {}, onRefused: () => {}, onBegin: () => {}, failureLookup: () => undefined }), { wrapper });
+  const { result } = renderHook(() => useBranchActs({ vaultPath: folder, status, here, isBusy: false, refresh: async () => order.push("read again"), isOnScreen: () => true, onOpen: () => {}, onRenamed: () => {}, onRefused: () => {}, onBegin: () => {}, failureLookup: () => undefined }), { wrapper });
   await act(async () => void result.current.want(goal));
   order.push("files answer");
   await act(async () => answer());
