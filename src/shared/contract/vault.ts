@@ -820,7 +820,7 @@ export type Taken = {
  */
 maps: Array<string>,
 /**
- * The rows that stay and whose chats end, though Atlas can still read the code of their map: it
+ * The rows that stay and whose chats end, though a launch lets Atlas read the code of their map: it
  * lies in the app's own folder, in a folder taken off.
  */
 pausedMaps: Array<string>,

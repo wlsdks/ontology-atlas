@@ -389,7 +389,8 @@ a picked folder still lists did not leave. A question that stood on the screen
 can no longer be answered with a yes: the agent is told no.
 
 The grant itself lasts until Atlas quits, as before. What changed is that Atlas
-remembers which folders left the list in this run
+remembers which folders left the list in this run, by what the list itself holds
+before and after
 (`src-tauri/crates/granted-vault/src/grants/left_the_list.rs`). Nothing opens
 there, and an old chat does not go on, until the person opens the folder again:
 opening one beside it in the same repository, or picking a folder around it as
@@ -400,8 +401,8 @@ reason. Sent before the folder is open again, the message goes back in the box a
 removal that could not be finished counts as none. The question before the removal says when
 an agent is at work there, for a picked folder in any of its projects, and names
 each map that stays and whose chats end with its code, also where that code lies in
-`~/Ontology Atlas` and Atlas can read it again after a restart. The
-one before Clear all says that the chats end. Agents of tasks in Work are not ended by it.
+`~/Ontology Atlas` and Atlas can read it again after a restart; where a map cannot
+tell what it reads, it says that this could not be checked. The one before Clear all says that the chats end. Agents of tasks in Work are not ended by it.
 
 #### Work an agent has under way is not ended silently (2026-12-24, desktop app only)
 The map's talk stays where it is behind every other screen: a visit to Git and

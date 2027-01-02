@@ -796,6 +796,116 @@ fn a_map_whose_chats_end_with_code_of_the_app_s_own_folder_is_named_before() {
     assert!(with_code.off_the_list().is_none());
 }
 
+/// A folder that holds `.git`, at `place` or above it, as the app finds it.
+fn with_git(place: &Path) -> Option<PathBuf> {
+    let mut around = place.ancestors();
+    around
+        .find(|folder| folder.join(".git").exists())
+        .map(Path::to_path_buf)
+}
+
+/// Takes `removed` off `listed` one after another in one press. Holds that a chat of `map` ends with it
+/// exactly where the question named the map, and answers whether it ended.
+fn ends_as_told(listed: &[&Path], removed: &[&Path], map: &Path) -> bool {
+    let chat = FoldersInUse::since(ListMoment::now(), map, code_read_by(map));
+    let told = told(listed, removed);
+    let taken = &told["removals"][0];
+    let names = |field: &str| taken[field].as_array().unwrap().contains(&json!(map));
+    let is_named = names("maps") || names("pausedMaps");
+    let mut staying = listed.to_vec();
+    for folder in removed {
+        staying.retain(|row| row != folder);
+        take_off(folder, &staying);
+    }
+    let anew = FoldersInUse::since(ListMoment::now(), map, code_read_by(map));
+    let ended = chat.one_left_the_list();
+    assert_eq!(anew.off_the_list().is_some(), ended, "{taken}");
+    assert_eq!(is_named, ended, "{taken}");
+    ended
+}
+
+#[test]
+fn a_repository_that_left_keeps_no_chat_in_its_code() {
+    find_repositories_with(with_git);
+    for (place, is_in_own) in [("dev/shop", false), ("own/shop", false), ("own/shop", true)] {
+        let desk = Desk::new("repository-left");
+        let [map, own, shop] = ["map", "own", place].map(|name| desk.folder(name));
+        let code = desk.folder(&format!("{place}/api"));
+        std::fs::create_dir(shop.join(".git")).unwrap();
+        bind(&map, &code);
+        let recorded = [map.as_path(), &shop];
+        desk.granted(&recorded[..if is_in_own { 1 } else { 2 }], &[]);
+        let _launch = desk.launch();
+        crate::grants::grant_app_container(&own);
+        if is_in_own {
+            crate::grants::grant_vault_root(&shop);
+        }
+        assert!(ends_as_told(&[&map, &shop], &[&shop], &map), "{place}");
+    }
+}
+
+#[test]
+fn code_goes_on_where_another_map_of_its_repository_stays() {
+    find_repositories_with(with_git);
+    let desk = Desk::new("repository-stays");
+    let [map, mono] = ["map", "mono"].map(|name| desk.folder(name));
+    let [one, two, code] = ["mono/one", "mono/two", "mono/one/api"].map(|name| desk.folder(name));
+    std::fs::create_dir(mono.join(".git")).unwrap();
+    bind(&map, &code);
+    desk.granted(&[&map, &one, &two], &[]);
+    let _launch = desk.launch();
+    assert!(!ends_as_told(&[&map, &one, &two], &[&one], &map));
+    assert!(ends_as_told(&[&map, &two], &[&two], &map));
+}
+
+#[test]
+fn a_folder_taken_off_before_the_one_around_it_is_left_with_it() {
+    for presses in [1, 2] {
+        let desk = Desk::new("inner-then-outer");
+        let [map, dev, shop] = ["map", "dev", "dev/shop"].map(|name| desk.folder(name));
+        let code = desk.folder("dev/shop/api");
+        bind(&map, &code);
+        desk.granted(&[&map, &dev, &shop], &[]);
+        let _launch = desk.launch();
+        let in_code = in_use(&code, None);
+        if presses == 1 {
+            assert!(ends_as_told(&[&map, &dev, &shop], &[&shop, &dev], &map));
+        } else {
+            assert!(!ends_as_told(&[&map, &dev, &shop], &[&shop], &map));
+            assert!(!in_code.one_left_the_list());
+            assert!(ends_as_told(&[&map, &dev], &[&dev], &map));
+        }
+        assert!(in_code.one_left_the_list());
+    }
+}
+
+#[test]
+fn a_map_whose_code_lies_in_a_row_that_stays_goes_on_and_is_not_named() {
+    let desk = Desk::new("own-row-stays");
+    let [map, own, dev] = ["map", "own", "own/dev"].map(|name| desk.folder(name));
+    let [shop, api, code] =
+        ["own/dev/shop", "own/dev/shop/api", "own/dev/shop/api/src"].map(|name| desk.folder(name));
+    bind(&map, &code);
+    desk.granted(&[&map], &[]);
+    let _launch = desk.launch();
+    crate::grants::grant_app_container(&own);
+    assert!(!ends_as_told(&[&map, &dev, &shop, &api], &[&shop], &map));
+    assert!(!ends_as_told(&[&map, &dev, &api], &[&dev], &map));
+    assert!(ends_as_told(&[&map, &api], &[&api], &map));
+}
+
+#[test]
+fn a_removal_in_the_app_s_own_folder_says_where_a_map_cannot_tell_what_it_reads() {
+    let desk = Desk::new("own-unchecked");
+    let [map, own, shop] = ["map", "own", "own/shop"].map(|name| desk.folder(name));
+    write_state(&map, "{");
+    desk.granted(&[&map], &[]);
+    let _launch = desk.launch();
+    crate::grants::grant_app_container(&own);
+    let told = told(&[&map, &shop], &[&shop]);
+    assert_eq!(told["removals"][0]["unchecked"], true, "{told}");
+}
+
 #[test]
 fn a_map_that_leaves_takes_no_code_that_another_still_reads() {
     let desk = Desk::new("in-use-shared");
